@@ -217,6 +217,7 @@
     <% end %>
 
     <%= render_section_if @purchase_request, :shortlisted_supplier_preview do %>
+        <hr> 
         <% suppliers = @purchase_request.shortlisted_suppliers.to_a %>
         <section class="mt-4" data-controller="supplier-preview">
             <h6 class="mb-1">Shortlisted Suppliers</h6>
