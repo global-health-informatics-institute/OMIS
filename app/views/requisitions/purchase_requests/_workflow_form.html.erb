@@ -8,7 +8,7 @@
 
 <%= form_with model: [:requisitions, @purchase_request] do |form| %>
 <div class="p-3"
-     data-controller="quotation-pricing"
+     data-controller="quotation-pricing vendor-selection"
      data-quotation-pricing-threshold-value="<%= quotation_cap_threshold(@purchase_request) %>"
      data-quotation-pricing-upper-threshold-value="<%= quotation_cap_upper_threshold(@purchase_request) %>"
      data-quotation-pricing-cap-rule-value="<%= quotation_cap_rule(@purchase_request) %>">
@@ -238,6 +238,7 @@
         <% suppliers = @purchase_request.shortlisted_suppliers.to_a %>
         <hr>
         <%= render 'supplier_selection', items: items, suppliers: suppliers, supplier_selection_opts: supplier_selection_opts %>
+        <%= render 'vendor_selection_modal', purchase_request: @purchase_request %>
         <div class="my-5"></div>
     <% end %>
 
@@ -325,6 +326,15 @@
                                         schedule_ipc_meeting_requisitions_purchase_request_path(@purchase_request),
                                         class: "btn #{available_actions_badge_class(action)}",
                                         data: { turbo_frame: 'remote_modal' } %>
+                        <% elsif action == 'Select Vendor' %>
+                            <%= button_tag action_label,
+                                           type: :button,
+                                           class: "btn #{available_actions_badge_class(action)}",
+                                           data: {
+                                             bs_toggle: 'modal',
+                                             bs_target: '#vendorSelectionModal',
+                                             action: 'vendor-selection#preview'
+                                           } %>
                         <% else %>
                             <% route_verb = { 'Require Single Quotation' => 'forward_to_vendor_analysis',
                                               'Require Multiple Quotations' => 'route_to_multiple_vendor_quotations' }.fetch(action, action_route_verb(action)) %>

@@ -250,10 +250,11 @@ module Requisitions
       redirect_to requisitions_purchase_request_path(@purchase_request)
     end
 
-    def select_vendor
+    def select_vendor # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
       @purchase_request = PurchaseRequestSelectVendorService.call(
         id: params[:id],
-        selected_supplier_ids: selected_supplier_params
+        selected_supplier_ids: selected_supplier_params,
+        selection_reason: params[:vendor_selection_reason]
       )
       flash[:notice] = 'Suppliers selected successfully'
       redirect_to requisitions_purchase_request_path(@purchase_request)
@@ -261,7 +262,7 @@ module Requisitions
       @purchase_request = e.record
       @skip_state_transition_notification = true
       load_possible_actions
-      flash.now[:alert] = 'Select an available supplier for every item.'
+      flash.now[:alert] = 'Select an available supplier for every item and provide a reason.'
       render :show, status: :unprocessable_entity
     end
 

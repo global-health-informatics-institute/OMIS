@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_29_090000) do
+ActiveRecord::Schema[7.0].define(version: 2026_11_29_091500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -386,6 +386,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_29_090000) do
     t.datetime "payment_voucher_finance_approved_on"
     t.integer "payment_voucher_ed_approved_by"
     t.datetime "payment_voucher_ed_approved_on"
+    t.text "vendor_selection_reason"
   end
 
   create_table "report_statistics", primary_key: "statistic_id", force: :cascade do |t|

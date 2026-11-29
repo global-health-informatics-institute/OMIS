@@ -142,6 +142,7 @@ module Requisitions
         'Require IPC Review' => 'Request IPC',
         'Require Single Quotation' => 'Single Quotation',
         'Require Multiple Quotations' => 'Multiple Quotations',
+        'Select Vendor' => 'Save Vendor Selection',
         'Terminate Payment Request' => 'Decline Payment Request'
       }.fetch(action, action)
     end

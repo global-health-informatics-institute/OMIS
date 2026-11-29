@@ -1,0 +1,32 @@
+<div class="modal fade" id="vendorSelectionModal" tabindex="-1" aria-labelledby="vendorSelectionModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="vendorSelectionModalLabel">Save Vendor Selection</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">Review the selected suppliers before saving.</p>
+        <ul class="list-group mb-3" data-vendor-selection-target="summary"></ul>
+        <p class="small text-danger mb-3 d-none" data-vendor-selection-target="unselectedMessage"></p>
+
+        <div class="mb-3">
+          <%= label_tag :vendor_selection_reason, 'Why were these suppliers selected?', class: 'form-label' %>
+          <%= text_area_tag :vendor_selection_reason,
+                            nil,
+                            class: 'form-control border-2 border-secondary',
+                            rows: 3,
+                            required: true,
+                            placeholder: 'For example: lowest evaluated quotation and availability of the requested items.' %>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <%= button_tag 'Save Vendor Selection',
+                       type: :submit,
+                       formaction: select_vendor_requisitions_purchase_request_path(purchase_request),
+                       class: 'btn btn-primary' %>
+      </div>
+    </div>
+  </div>
+</div>
