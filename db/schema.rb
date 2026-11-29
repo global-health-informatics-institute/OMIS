@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_23_171500) do
+ActiveRecord::Schema[7.0].define(version: 2026_11_29_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -436,6 +436,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_23_171500) do
     t.decimal "unit_price", precision: 12, scale: 2, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "selected", default: false, null: false
     t.index ["requisition_item_id", "supplier_id"], name: "idx_item_quotations_on_item_and_supplier", unique: true
     t.index ["requisition_item_id"], name: "index_requisition_item_quotations_on_requisition_item_id"
     t.index ["supplier_id"], name: "index_requisition_item_quotations_on_supplier_id"

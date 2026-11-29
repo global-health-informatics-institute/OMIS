@@ -65,6 +65,11 @@ module Requisitions
       'Pending Price Entry - Multiple Quotation'
     ].freeze
 
+    SUPPLIER_SELECTION_STATES = [
+      'Pending Vendor Selection - IPC',
+      'Pending Vendor Selection - Multiple Quotation'
+    ].freeze
+
     TAX_RATE_STATES = [
       'Pending IPC - Vendor Analysis',
       'Pending Vendor Analysis',
@@ -194,6 +199,8 @@ module Requisitions
         state.in?(SUPPLIER_PREVIEW_STATES) && purchase_request.shortlisted_suppliers.exists?
       when :supplier_price_entry
         state.in?(SUPPLIER_PRICE_ENTRY_STATES) && purchase_request.shortlisted_suppliers.exists?
+      when :supplier_selection
+        state.in?(SUPPLIER_SELECTION_STATES) && purchase_request.shortlisted_suppliers.exists?
       when :tax_rates
         state.in?(TAX_RATE_STATES) && current_user&.employee_id != purchase_request.initiated_by
       when :action_items
@@ -299,6 +306,17 @@ module Requisitions
       else
         number_with_delimiter(charge.value)
       end
+    end
+
+    def supplier_quotation_total(item, quotation)
+      return unless quotation
+
+      subtotal = item.quantity.to_d * quotation.unit_price
+      total = item.requisition_item_charges.reduce(subtotal) do |running_total, item_charge|
+        item_charge.charge.rate? ? running_total + (subtotal * item_charge.charge_value) : running_total + item_charge.charge_value
+      end
+
+      total.round(2)
     end
 
     def cap_limit(route_type) # rubocop:disable Metrics/MethodLength

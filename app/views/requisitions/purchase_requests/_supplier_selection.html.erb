@@ -1,0 +1,52 @@
+<section class="mt-4" data-controller="vendor-selection">
+  <h6 class="mb-1">Supplier Selection</h6>
+  <p class="text-muted small mb-3">Choose the supplier to provide each item. Only suppliers that quoted the item can be selected.</p>
+
+  <div class="table-responsive border border-2 border-dark">
+    <table class="table table-bordered table-striped align-middle mb-0">
+      <thead class="table-secondary">
+        <tr>
+          <th scope="col" class="border-2 border-dark">#</th>
+          <th scope="col" class="border-2 border-dark">Item Name</th>
+          <% suppliers.each do |supplier| %>
+            <th scope="col" class="text-end border-2 border-dark"><%= supplier.name %> Cost (MWK)</th>
+          <% end %>
+          <th scope="col" class="border-2 border-dark">Selected Vendor</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% items.each_with_index do |item, item_number| %>
+          <% quotations_by_supplier = item.requisition_item_quotations.index_by(&:supplier_id) %>
+          <% available_suppliers = suppliers.filter { |supplier| quotations_by_supplier.key?(supplier.id) } %>
+          <% selected_supplier_id = quotations_by_supplier.values.find(&:selected?)&.supplier_id %>
+          <tr>
+            <th scope="row" class="border-2"><%= item_number + 1 %></th>
+            <td class="border-2"><%= item.item_name %></td>
+            <% suppliers.each do |supplier| %>
+              <% quotation = quotations_by_supplier[supplier.id] %>
+              <td class="text-end border-2"
+                  data-vendor-selection-target="quotationCost"
+                  data-item-id="<%= item.requisition_item_id %>"
+                  data-supplier-id="<%= supplier.id %>">
+                <%= number_with_precision(supplier_quotation_total(item, quotation), precision: 2, delimiter: ',') if quotation %>
+              </td>
+            <% end %>
+            <td class="border-2">
+              <%= select_tag "selected_supplier_ids[#{item.requisition_item_id}]",
+                             options_from_collection_for_select(available_suppliers, :id, :name, selected_supplier_id),
+                             include_blank: 'Select supplier',
+                             class: 'form-select border-2 border-secondary',
+                             required: true,
+                             **supplier_selection_opts,
+                             data: {
+                               vendor_selection_target: 'supplierSelect',
+                               item_id: item.requisition_item_id,
+                               action: 'change->vendor-selection#highlight'
+                             } %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>

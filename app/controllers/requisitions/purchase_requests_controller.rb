@@ -22,6 +22,7 @@ module Requisitions
       approve_lpo_request: 'approved at the LPO review stage',
       decline_lpo_request: 'declined at the LPO review stage',
       choose_other_vendor: 'returned for another vendor selection',
+      select_vendor: 'selected suppliers',
       confirm_delivery: 'confirmed as delivered',
       mark_delivery_as_failed: 'marked as delivery unsuccessful',
       accept_item: 'accepted',
@@ -249,6 +250,21 @@ module Requisitions
       redirect_to requisitions_purchase_request_path(@purchase_request)
     end
 
+    def select_vendor
+      @purchase_request = PurchaseRequestSelectVendorService.call(
+        id: params[:id],
+        selected_supplier_ids: selected_supplier_params
+      )
+      flash[:notice] = 'Suppliers selected successfully'
+      redirect_to requisitions_purchase_request_path(@purchase_request)
+    rescue ActiveRecord::RecordInvalid => e
+      @purchase_request = e.record
+      @skip_state_transition_notification = true
+      load_possible_actions
+      flash.now[:alert] = 'Select an available supplier for every item.'
+      render :show, status: :unprocessable_entity
+    end
+
     def confirm_delivery
       @purchase_request = PurchaseRequestConfirmDeliveryService.confirm_delivery(params[:id])
       flash[:notice] = 'Delivery confirmed and awaiting requester acceptance'
@@ -327,6 +343,10 @@ module Requisitions
             .fetch(:suppliers, {})
             .to_h
             .transform_values(&:symbolize_keys)
+    end
+
+    def selected_supplier_params
+      params.permit(selected_supplier_ids: {}).fetch(:selected_supplier_ids, {}).to_h
     end
 
     def committee_meeting_params

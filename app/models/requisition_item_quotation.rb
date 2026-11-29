@@ -8,6 +8,8 @@ class RequisitionItemQuotation < ApplicationRecord
   validates :supplier_id, uniqueness: { scope: :requisition_item_id }
   validates :unit_price, numericality: { greater_than: 0 }
 
+  scope :selected, -> { where(selected: true) }
+
   def unit_price=(value)
     super(value.is_a?(String) ? value.delete(',').strip : value)
   end
