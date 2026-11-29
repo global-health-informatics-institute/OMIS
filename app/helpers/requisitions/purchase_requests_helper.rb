@@ -121,7 +121,7 @@ module Requisitions
       case action.to_s.downcase
       # actions when state "Pending Supervisor Review"
       when 'approve purchase request', 'confirm delivery', 'approve lpo request', 'accept item',
-        'approve payment request'
+        'approve payment request', 'route to lpo request'
         'bg-success text-white'
       when 'recall purchase request', 'choose other vendor', 'require ipc review'
         'bg-warning text-dark'
@@ -143,6 +143,7 @@ module Requisitions
         'Require Single Quotation' => 'Single Quotation',
         'Require Multiple Quotations' => 'Multiple Quotations',
         'Select Vendor' => 'Save Vendor Selection',
+        'Route to LPO Request' => 'Complete LPO Check',
         'Terminate Payment Request' => 'Decline Payment Request'
       }.fetch(action, action)
     end
@@ -205,7 +206,7 @@ module Requisitions
       when :tax_rates
         state.in?(TAX_RATE_STATES) && current_user&.employee_id != purchase_request.initiated_by
       when :action_items
-        state != 'Pending LPO Check'
+        true
       when :lpo_check
         state == 'Pending LPO Check' && purchase_request.actor?(current_user)
       else

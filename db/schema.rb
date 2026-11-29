@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_29_091500) do
+ActiveRecord::Schema[7.0].define(version: 2026_11_29_093000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -494,6 +494,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_29_091500) do
     t.boolean "voided", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "accepts_lpo"
     t.index ["requisition_id", "email"], name: "index_suppliers_on_requisition_id_and_email", unique: true
     t.index ["requisition_id"], name: "index_suppliers_on_requisition_id"
   end

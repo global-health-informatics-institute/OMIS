@@ -1,0 +1,36 @@
+<section class="mt-4">
+  <h6 class="mb-1">Supplier LPO Acceptance</h6>
+  <p class="text-muted small mb-3">Record whether each selected supplier accepts an LPO for the items assigned to them. Your responses are saved when you choose the next step.</p>
+
+  <div class="table-responsive border border-2 border-dark">
+    <table class="table table-bordered table-striped align-middle mb-0">
+      <thead class="table-secondary">
+        <tr>
+          <th scope="col" class="border-2 border-dark">Supplier</th>
+          <th scope="col" class="border-2 border-dark">Selected Items</th>
+          <th scope="col" class="border-2 border-dark">Accepts LPO?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% suppliers.each do |supplier| %>
+          <% field_name = "supplier_lpo_acceptances[#{supplier.id}]" %>
+          <tr>
+            <td class="border-2"><%= supplier.name %></td>
+            <td class="border-2"><%= supplier.requisition_item_quotations.selected.count %></td>
+            <td class="border-2">
+              <div class="form-check d-flex align-items-center gap-2 mb-0 ps-0">
+                <%= hidden_field_tag field_name, false %>
+                <%= check_box_tag field_name,
+                                  true,
+                                  supplier.accepts_lpo == true,
+                                  id: "supplier_#{supplier.id}_accepts_lpo",
+                                  class: 'form-check-input mt-0 ms-0 fs-4 border border-2 border-secondary' %>
+                <%= label_tag "supplier_#{supplier.id}_accepts_lpo", 'Yes', class: 'form-check-label small' %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>

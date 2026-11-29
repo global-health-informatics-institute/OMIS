@@ -274,37 +274,9 @@
     <%# lpo check %>
     <%= render_section_if @purchase_request, :lpo_check do %>
         <hr>
-        <div class="row mt-3">
-            <div class="col-md-6">
-                <div class="mb-3">
-                    <label class="form-label fw-normal">Does the supplier Accept LPO for This Purchase?</label>
-                </div>
-            </div>
-        </div>
-
-        <div class="row mb-4 justify-content-center">
-            <div class="col-md-10">
-                <div class="d-flex justify-content-center gap-4 flex-wrap">
-                    <div class="flex-fill text-center">
-                        <%= button_tag 'Yes, Item can be Procured through LPO',
-                                       type: :submit,
-                                       formaction: route_to_lpo_request_requisitions_purchase_request_path(@purchase_request),
-                                       formnovalidate: true,
-                                       class: 'btn btn-outline-primary w-100 py-4 fs-5 fw-semibold',
-                                       data: { turbo_confirm: 'Route this purchase request for LPO submission?' } %>
-                    </div>
-
-                    <div class="flex-fill text-center">
-                        <%= button_tag 'No, Continue to Payment Request',
-                                       type: :submit,
-                                       formaction: forward_to_payment_request_requisitions_purchase_request_path(@purchase_request),
-                                       formnovalidate: true,
-                                       class: 'btn btn-outline-primary w-100 py-4 fs-5 fw-semibold',
-                                       data: { turbo_confirm: 'Forward this purchase request to payment request?' } %>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <%= render 'supplier_lpo_acceptance',
+                   purchase_request: @purchase_request,
+                   suppliers: @purchase_request.selected_suppliers %>
         <div class="my-5"></div>
     <% end %>
 
@@ -319,7 +291,7 @@
         <% if @possible_actions.present? %>
             <div class="row p-3">
                 <div class="col gap-2 d-flex">
-                    <% @possible_actions.each do |action| %>
+                    <% @possible_actions.reject { |action| @purchase_request.current_state == 'Pending LPO Check' && action == 'Forward to Payment Request' }.each do |action| %>
                         <% action_label = purchase_request_action_label(action) %>
                         <% if action == 'Require IPC Review' %>
                             <%= link_to action_label,
@@ -339,7 +311,12 @@
                             <% route_verb = { 'Require Single Quotation' => 'forward_to_vendor_analysis',
                                               'Require Multiple Quotations' => 'route_to_multiple_vendor_quotations' }.fetch(action, action_route_verb(action)) %>
                             <% dynamic_path = send("#{route_verb}_requisitions_purchase_request_path", @purchase_request) %>
-                            <% button_data = { turbo_confirm: "Are you sure you want to #{action.downcase}?" } %>
+                            <% confirmation_message = if action == 'Route to LPO Request'
+                                                        'Save the supplier LPO responses and continue?'
+                                                      else
+                                                        "Are you sure you want to #{action.downcase}?"
+                                                      end %>
+                            <% button_data = { turbo_confirm: confirmation_message } %>
                             <% button_data[:quotation_pricing_target] = 'saveAction' if action.casecmp?('Save Qoutation') %>
                             <%= button_tag action_label,
                                             type: :submit,

@@ -211,15 +211,27 @@ module Requisitions
     end
 
     def route_to_lpo_request
-      @purchase_request = PurchaseRequestLpoRequestRouteService.route_to_lpo_request(params[:id])
+      @purchase_request = PurchaseRequestSaveLpoAcceptancesService.call(
+        id: params[:id],
+        acceptances: supplier_lpo_acceptance_params,
+        transition_action: 'Route to LPO Request'
+      )
       flash[:notice] = 'Purchase request routed for LPO submission'
       redirect_to requisitions_purchase_request_path(@purchase_request)
+    rescue ActiveRecord::RecordInvalid => e
+      render_lpo_check_errors(e)
     end
 
     def forward_to_payment_request
-      @purchase_request = PurchaseRequestPaymentRequestForwardService.forward_to_payment_request(params[:id])
+      @purchase_request = PurchaseRequestSaveLpoAcceptancesService.call(
+        id: params[:id],
+        acceptances: supplier_lpo_acceptance_params,
+        transition_action: 'Forward to Payment Request'
+      )
       flash[:notice] = 'Purchase request forwarded to payment request'
       redirect_to requisitions_purchase_request_path(@purchase_request)
+    rescue ActiveRecord::RecordInvalid => e
+      render_lpo_check_errors(e)
     end
 
     def prepare_lpo_request
@@ -348,6 +360,18 @@ module Requisitions
 
     def selected_supplier_params
       params.permit(selected_supplier_ids: {}).fetch(:selected_supplier_ids, {}).to_h
+    end
+
+    def supplier_lpo_acceptance_params
+      params.permit(supplier_lpo_acceptances: {}).fetch(:supplier_lpo_acceptances, {}).to_h
+    end
+
+    def render_lpo_check_errors(error)
+      @purchase_request = error.record
+      @skip_state_transition_notification = true
+      load_possible_actions
+      flash.now[:alert] = 'Record whether every selected supplier accepts an LPO.'
+      render :show, status: :unprocessable_entity
     end
 
     def committee_meeting_params

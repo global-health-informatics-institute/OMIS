@@ -112,6 +112,12 @@ class PurchaseRequest < Requisition # rubocop:disable Style/Documentation
     current_state.in?(IPC_WORKFLOW_STATES)
   end
 
+  def selected_suppliers
+    shortlisted_suppliers.joins(:requisition_item_quotations)
+                         .merge(RequisitionItemQuotation.selected)
+                         .distinct
+  end
+
   def editable_by?(user)
     core_editable_by?(user) || sourcing_qoutations_editable_by?(user)
   end
