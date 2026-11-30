@@ -9,8 +9,9 @@ class PurchaseRequestSaveVendorDetailsService # rubocop:disable Style/Documentat
       validate!(purchase_request, suppliers)
 
       ActiveRecord::Base.transaction do
-        suppliers.each(&:save!)
-        purchase_request.shortlisted_suppliers.where.not(id: suppliers.map(&:id)).destroy_all
+        suppliers.each { |entry| entry[:supplier].save! }
+        purchase_request.shortlisted_suppliers.where.not(id: suppliers.map { |entry| entry[:supplier].id }).destroy_all
+        suppliers.each { |entry| save_withholding_tax!(entry[:supplier], entry[:withholding_tax_charge]) }
 
         transition = WorkflowStateTransition.find_by!(
           workflow_state_id: purchase_request.workflow_state_id,
@@ -35,7 +36,11 @@ class PurchaseRequestSaveVendorDetailsService # rubocop:disable Style/Documentat
           mobile_number: attributes[:mobile_number].to_s.strip,
           email:
         )
-        supplier
+        {
+          supplier:,
+          withholding_tax_charge_id: attributes[:withholding_tax_charge_id],
+          withholding_tax_charge: supplier_withholding_tax_charge(attributes[:withholding_tax_charge_id])
+        }
       end
     end
 
@@ -45,10 +50,17 @@ class PurchaseRequestSaveVendorDetailsService # rubocop:disable Style/Documentat
         purchase_request.errors.add(:base, "At least #{minimum} suppliers must be saved before price entry")
       end
 
-      suppliers.each do |supplier|
+      suppliers.each do |entry|
+        supplier = entry[:supplier]
         next if supplier.valid?
 
         supplier.errors.full_messages.each { |message| purchase_request.errors.add(:base, "Supplier #{message}") }
+      end
+
+      suppliers.each do |entry|
+        next if entry[:withholding_tax_charge_id].blank? || entry[:withholding_tax_charge]
+
+        purchase_request.errors.add(:base, "Choose a valid withholding tax for #{entry[:supplier].name}")
       end
 
       raise ActiveRecord::RecordInvalid, purchase_request if purchase_request.errors.any?
@@ -56,6 +68,15 @@ class PurchaseRequestSaveVendorDetailsService # rubocop:disable Style/Documentat
 
     def minimum_supplier_count
       PurchaseRequest.multiple_quotations_required
+    end
+
+    def supplier_withholding_tax_charge(charge_id)
+      Charge.where(applies_to_supplier: true).find_by(id: charge_id)
+    end
+
+    def save_withholding_tax!(supplier, charge)
+      supplier.requisition_supplier_charges.delete_all
+      supplier.requisition_supplier_charges.create!(charge:) if charge
     end
   end
 end

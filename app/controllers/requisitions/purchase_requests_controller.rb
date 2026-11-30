@@ -166,7 +166,7 @@ module Requisitions
       @purchase_request = e.record
       @skip_state_transition_notification = true
       load_possible_actions
-      flash.now[:alert] = 'Enter valid details for every supplier.'
+      flash.now[:alert] = 'Enter valid supplier details and choose the withholding tax type.'
       render :show, status: :unprocessable_entity
     end
 
@@ -358,7 +358,7 @@ module Requisitions
     end
 
     def supplier_params
-      params.permit(suppliers: %i[name mobile_number email])
+      params.permit(suppliers: %i[name mobile_number email withholding_tax_charge_id])
             .fetch(:suppliers, {})
             .to_h
             .transform_values(&:symbolize_keys)

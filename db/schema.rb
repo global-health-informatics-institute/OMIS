@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_29_093000) do
+ActiveRecord::Schema[7.0].define(version: 2026_11_30_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -462,6 +462,17 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_29_093000) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "requisition_supplier_charges", force: :cascade do |t|
+    t.bigint "supplier_id", null: false
+    t.bigint "charge_id", null: false
+    t.decimal "charge_value", precision: 12, scale: 4, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["charge_id"], name: "index_requisition_supplier_charges_on_charge_id"
+    t.index ["supplier_id", "charge_id"], name: "index_requisition_supplier_charges_on_supplier_id_and_charge_id", unique: true
+    t.index ["supplier_id"], name: "index_requisition_supplier_charges_on_supplier_id"
+  end
+
   create_table "requisitions", primary_key: "requisition_id", force: :cascade do |t|
     t.string "purpose", null: false
     t.integer "initiated_by", null: false
@@ -613,5 +624,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_29_093000) do
   add_foreign_key "requisition_item_charges", "requisition_items", primary_key: "requisition_item_id"
   add_foreign_key "requisition_item_quotations", "requisition_items", primary_key: "requisition_item_id"
   add_foreign_key "requisition_item_quotations", "suppliers"
+  add_foreign_key "requisition_supplier_charges", "charges"
+  add_foreign_key "requisition_supplier_charges", "suppliers"
   add_foreign_key "suppliers", "requisitions", primary_key: "requisition_id"
 end

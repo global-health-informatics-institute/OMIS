@@ -6,6 +6,7 @@ class Supplier < ApplicationRecord
                                 primary_key: :requisition_id
 
   has_many :requisition_item_quotations, dependent: :restrict_with_error
+  has_many :requisition_supplier_charges, dependent: :delete_all
 
   validates :name, presence: true
   validates :mobile_number, presence: true

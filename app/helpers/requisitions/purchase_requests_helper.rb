@@ -304,6 +304,17 @@ module Requisitions
       VENDOR_ANALYSIS_CHARGE_NAMES.filter_map { |name| charges_by_name[name] }
     end
 
+    def supplier_withholding_tax_charges
+      Charge.where(applies_to_supplier: true).includes(:global_property).order(:name)
+    end
+
+    def supplier_withholding_tax_label(charge)
+      {
+        'service.withholding.tax.rate' => 'Services',
+        'supplies.withholding.tax.rate' => 'Supplies'
+      }.fetch(charge.name, charge.name.humanize)
+    end
+
     def vendor_analysis_charge_label(charge)
       label = {
         'levy.rate' => 'Attracts Levy?',

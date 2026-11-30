@@ -24,12 +24,38 @@
                                data: { action: 'input->quotation-pricing#sanitizePhone' },
                                class: 'form-control border-2 border-secondary', required: true %>
       </div>
-      <div class="mb-0">
+      <div class="mb-3">
         <%= label_tag "suppliers_#{supplier_index}_email", 'Supplier Email', class: 'form-label fw-normal' %>
         <%= email_field_tag "suppliers[#{supplier_index}][email]", supplier.email,
                             id: "suppliers_#{supplier_index}_email",
                             class: 'form-control border-2 border-secondary', required: true %>
       </div>
+      <% selected_withholding_tax_charge_id = supplier.requisition_supplier_charges.first&.charge_id %>
+      <fieldset class="mb-0">
+        <div class="form-label fw-normal mb-2">Deduct Withholding Tax</div>
+        <% none_id = "suppliers_#{supplier_index}_withholding_tax_none" %>
+        <div class="form-check form-check-inline me-3">
+          <%= radio_button_tag "suppliers[#{supplier_index}][withholding_tax_charge_id]",
+                               '',
+                               selected_withholding_tax_charge_id.nil?,
+                               id: none_id,
+                               class: 'form-check-input border border-2 border-secondary' %>
+          <%= label_tag none_id, 'None', class: 'form-check-label' %>
+        </div>
+        <% supplier_withholding_tax_charges.each do |charge| %>
+          <% radio_id = "suppliers_#{supplier_index}_withholding_tax_#{charge.id}" %>
+          <div class="form-check form-check-inline me-3">
+            <%= radio_button_tag "suppliers[#{supplier_index}][withholding_tax_charge_id]",
+                                 charge.id,
+                                 selected_withholding_tax_charge_id == charge.id,
+                                 id: radio_id,
+                                 class: 'form-check-input border border-2 border-secondary' %>
+            <%= label_tag radio_id,
+                          "#{supplier_withholding_tax_label(charge)} (#{number_to_percentage(charge.value * 100, precision: 2, strip_insignificant_zeros: true)})",
+                          class: 'form-check-label' %>
+          </div>
+        <% end %>
+      </fieldset>
     </div>
   </section>
 </div>
