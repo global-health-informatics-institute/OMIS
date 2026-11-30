@@ -3,7 +3,8 @@
     <h6 class="mb-0">Quotation: <%= supplier.name %></h6>
   </div>
   <div class="card-body">
-    <div class="table-responsive border border-2 border-dark">
+    <div class="table-responsive border border-2 border-dark"
+         data-action="input->quotation-pricing#refresh change->quotation-pricing#refresh">
       <%= render 'vendor_analysis_table',
                  supplier: supplier,
                  vendor_analysis_charges: vendor_analysis_charges,

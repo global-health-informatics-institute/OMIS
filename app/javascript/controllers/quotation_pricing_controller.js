@@ -47,7 +47,8 @@ sanitizeUnitPrice({ target }) {
     if (this.hasSupplierTarget) {
       const totals = this.supplierTargets.map((supplier) => {
         const total = this.calculateTotalFor(supplier)
-        supplier.querySelector('[data-quotation-pricing-target="supplierTotal"]').textContent = this.formatMoney(total)
+        const totalOutput = supplier.querySelector('[data-quotation-pricing-target="supplierTotal"]')
+        if (totalOutput) totalOutput.textContent = this.formatMoney(total)
         return { supplier, total }
       })
       this.validateSupplierCaps(totals)
@@ -91,7 +92,8 @@ sanitizeUnitPrice({ target }) {
   calculateTotalFor(container) {
     return Array.from(container.querySelectorAll('[data-quotation-pricing-target="item"]')).reduce((sum, item) => {
       const itemTotal = this.calculateItemTotal(item)
-      item.querySelector('[data-quotation-pricing-target="itemTotal"]').textContent = this.formatMoney(itemTotal)
+      const itemOutput = item.querySelector('[data-quotation-pricing-target="itemTotal"]')
+      if (itemOutput) itemOutput.textContent = this.formatMoney(itemTotal)
       return sum + itemTotal
     }, 0)
   }
@@ -101,6 +103,8 @@ sanitizeUnitPrice({ target }) {
 
     const quantity = Number(item.dataset.quotationPricingQuantityValue) || 0
     const unitPriceInput = item.querySelector('[data-quotation-pricing-target="unitPrice"]')
+    if (!unitPriceInput) return 0
+
     const unitPrice = Number(unitPriceInput.value.replace(/,/g, "")) || 0
     const subtotal = quantity * unitPrice
 
