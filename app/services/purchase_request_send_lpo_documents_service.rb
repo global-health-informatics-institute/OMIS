@@ -19,31 +19,19 @@ class PurchaseRequestSendLpoDocumentsService # rubocop:disable Style/Documentati
     @purchase_request = purchase_request
   end
 
-  def call # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+  def call # rubocop:disable Metrics/MethodLength
     raise ArgumentError, 'The Executive Director approver has no email address' if ed_email.blank?
 
     Dir.mktmpdir("lpo-#{purchase_request.requisition_id}-") do |directory|
-      signed_lpo_path = File.join(directory, 'signed_lpo.pdf')
-      unsigned_lpo_path = File.join(directory, 'unsigned_lpo.pdf')
-      token = SecureRandom.alphanumeric
-      TokenLog.create!(token: token)
-
-      PurchaseRequestGenerateLpoFileService.generate_signed_lpo(
-        purchase_request:,
-        token:,
-        output_path: signed_lpo_path
-      )
-      PurchaseRequestGenerateLpoFileService.generate_unsigned_lpo(
-        purchase_request:,
-        output_path: unsigned_lpo_path
-      )
+      documents = lpo_suppliers.map do |supplier|
+        generate_supplier_documents(directory, supplier)
+      end
 
       PurchaseRequestMailer.lpo_documents(
         purchase_request,
         ed_email,
         senior_finance_emails,
-        signed_lpo_path,
-        unsigned_lpo_path
+        documents
       ).deliver_now
     end
   end
@@ -51,6 +39,33 @@ class PurchaseRequestSendLpoDocumentsService # rubocop:disable Style/Documentati
   private
 
   attr_reader :purchase_request
+
+  def lpo_suppliers
+    @lpo_suppliers ||= purchase_request.lpo_suppliers.to_a.tap do |suppliers|
+      raise ArgumentError, 'No selected supplier accepts an LPO' if suppliers.empty?
+    end
+  end
+
+  def generate_supplier_documents(directory, supplier) # rubocop:disable Metrics/MethodLength
+    signed_lpo_path = File.join(directory, "signed_lpo_supplier_#{supplier.id}.pdf")
+    unsigned_lpo_path = File.join(directory, "unsigned_lpo_supplier_#{supplier.id}.pdf")
+    token = SecureRandom.alphanumeric
+    TokenLog.create!(token: token)
+
+    PurchaseRequestGenerateLpoFileService.generate_signed_lpo(
+      purchase_request:,
+      supplier:,
+      token:,
+      output_path: signed_lpo_path
+    )
+    PurchaseRequestGenerateLpoFileService.generate_unsigned_lpo(
+      purchase_request:,
+      supplier:,
+      output_path: unsigned_lpo_path
+    )
+
+    { supplier:, signed_lpo_path:, unsigned_lpo_path: }
+  end
 
   def ed_email
     @ed_email ||= email_for(purchase_request.purchase_request_detail.lpo_ed_approver)

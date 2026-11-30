@@ -17,19 +17,19 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
   SCALES = [[1_000_000_000, 'billion'], [1_000_000, 'million'], [1_000, 'thousand']].freeze
 
   class << self
-    def generate_signed_lpo(purchase_request:, token:, output_path:)
-      _build_lpo(purchase_request:, token:, output_path:, signed: true)
+    def generate_signed_lpo(purchase_request:, supplier:, token:, output_path:)
+      _build_lpo(purchase_request:, supplier:, token:, output_path:, signed: true)
     end
 
     # Same document without the token and stamp, with signature lines and blank date lines to fill in by hand.
-    def generate_unsigned_lpo(purchase_request:, output_path:)
-      _build_lpo(purchase_request:, output_path:, signed: false)
+    def generate_unsigned_lpo(purchase_request:, supplier:, output_path:)
+      _build_lpo(purchase_request:, supplier:, output_path:, signed: false)
     end
 
     private
 
-    def _build_lpo(purchase_request:, output_path:, signed:, token: nil) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-      data = _lpo_data(purchase_request, token:)
+    def _build_lpo(purchase_request:, supplier:, output_path:, signed:, token: nil) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+      data = _lpo_data(purchase_request, supplier:, token:)
       text = data[:text]
       info_rows = signed ? data[:info] : data[:info].reject { |label, _value| label == text[:token_label] }
 
@@ -42,7 +42,7 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
 
         _add_info_table(pdf:, rows: info_rows)
         _add_agreement(pdf:, text:)
-        _add_items_table(pdf:, item: data[:item], text:)
+        _add_items_table(pdf:, items: data[:items], total: data[:total], text:)
 
         if signed
           _add_signoff_section(pdf:, signoffs: data[:signoffs], text:)
@@ -87,12 +87,12 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
       pdf.move_down 20
     end
 
-    def _add_items_table(pdf:, item:, text:) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
+    def _add_items_table(pdf:, items:, total:, text:) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
       pdf.move_down 20
       ensure_space(pdf:, required_height: 120)
       pdf.move_down 8
 
-      pdf.table(_items_table_data(item, text[:item_headers]), column_widths: [38, 125, 72, 55, 65, 65, 95], header: true,
+      pdf.table(_items_table_data(items, text[:item_headers]), column_widths: [38, 125, 72, 55, 65, 65, 95], header: true,
                                          cell_style: { size: 9 }) do
         row(0).font_style = :bold
         row(0).background_color = 'EEEEEE'
@@ -100,14 +100,13 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
       end
 
       pdf.move_down 12
-      pdf.text "<b>#{text[:amount_in_words_label]}:</b> #{_amount_in_words(item[:total], text:)}",
+      pdf.text "<b>#{text[:amount_in_words_label]}:</b> #{_amount_in_words(total, text:)}",
                inline_format: true, size: 9
       pdf.move_down 30
     end
 
-    def _items_table_data(item, headers) # rubocop:disable Metrics/MethodLength
-      [
-        headers,
+    def _items_table_data(items, headers) # rubocop:disable Metrics/MethodLength
+      [headers] + items.map do |item|
         [
           item[:number].to_s,
           item[:description].to_s,
@@ -117,7 +116,7 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
           _money(item[:levy_fee]),
           _money(item[:total])
         ]
-      ]
+      end
     end
 
     def _add_signoff_section(pdf:, signoffs:, text:)
@@ -210,9 +209,9 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
       parts.join(' ')
     end
 
-    def _lpo_data(purchase_request, token:) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
+    def _lpo_data(purchase_request, supplier:, token:) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
       detail = purchase_request.purchase_request_detail
-      item = purchase_request.requisition_items.first
+      items = lpo_items_for(supplier)
       validity_days = lpo_validity_days
       payment_period = lpo_payment_period
       text = {
@@ -238,32 +237,56 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
       {
         text:,
         info: [
-          ['LPO No', "LPO-#{detail.id}-#{purchase_request.requisition_id}"],
+          ['LPO No', "LPO-#{detail.id}-#{purchase_request.requisition_id}-#{supplier.id}"],
           ['Purchase Request No', purchase_request.requisition_id.to_s],
           [text[:token_label], token],
-          ['Vendor Name', detail.vendor_name],
-          ['Vendors Mobile', detail.vendor_mobile_number],
-          ['Vendor Email', detail.vendor_email],
+          ['Vendor Name', supplier.name],
+          ['Vendors Mobile', supplier.mobile_number],
+          ['Vendor Email', supplier.email],
           ['Delivery Due Date', detail.lpo_ed_approved_on.to_date + validity_days],
           ['Delivery Point', office_address],
           ['Project', project_name(purchase_request)],
           ['Order Date', _fmt_date(detail.lpo_ed_approved_on, text:)]
         ],
-        item: {
-          number: 1,
-          description: item.item_description,
-          unit_price: detail.unit_price,
-          quantity: item.quantity,
-          vat_fee: detail.quotation_vat,
-          levy_fee: detail.quotation_levy,
-          total: detail.quotation_total
-        },
+        items:,
+        total: items.sum { |item| item[:total] },
         signoffs: [
           ['Prepared By', employee_name(detail.lpo_preparer), 'Date Prepared', detail.lpo_prepared_on],
           ['Reviewed By', employee_name(detail.lpo_finance_approver), 'Date Reviewed', detail.lpo_finance_approved_on],
           ['Approved By', employee_name(detail.lpo_ed_approver), 'Date Approved', detail.lpo_ed_approved_on]
         ]
       }
+    end
+
+    def lpo_items_for(supplier)
+      quotations = supplier.requisition_item_quotations.selected.includes(
+        requisition_item: { requisition_item_charges: :charge }
+      )
+
+      quotations.map.with_index(1) do |quotation, number|
+        item = quotation.requisition_item
+        subtotal = item.quantity.to_d * quotation.unit_price
+        charges = item.requisition_item_charges
+
+        {
+          number:,
+          description: item.item_description.presence || item.item_name,
+          unit_price: quotation.unit_price,
+          quantity: item.quantity,
+          vat_fee: charge_total(charges, subtotal, 'vat.rate'),
+          levy_fee: charge_total(charges, subtotal, 'levy.rate'),
+          total: subtotal + charges.sum { |item_charge| charge_amount(item_charge, subtotal) }
+        }
+      end
+    end
+
+    def charge_total(charges, subtotal, charge_name)
+      item_charge = charges.find { |charge| charge.charge.name == charge_name }
+      item_charge ? charge_amount(item_charge, subtotal) : 0.to_d
+    end
+
+    def charge_amount(item_charge, subtotal)
+      item_charge.charge.rate? ? subtotal * item_charge.charge_value : item_charge.charge_value
     end
 
     def lpo_validity_days

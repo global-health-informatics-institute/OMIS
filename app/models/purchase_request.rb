@@ -118,6 +118,10 @@ class PurchaseRequest < Requisition # rubocop:disable Style/Documentation
                          .distinct
   end
 
+  def lpo_suppliers
+    selected_suppliers.where(accepts_lpo: true)
+  end
+
   def editable_by?(user)
     core_editable_by?(user) || sourcing_qoutations_editable_by?(user)
   end

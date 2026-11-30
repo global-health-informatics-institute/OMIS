@@ -70,6 +70,12 @@ module Requisitions
       'Pending Vendor Selection - Multiple Quotation'
     ].freeze
 
+    LPO_SUPPLIER_PREVIEW_STATES = [
+      'Pending LPO Request Submission',
+      'Pending LPO Review - Finance Team',
+      'Pending LPO Review - ED'
+    ].freeze
+
     TAX_RATE_STATES = [
       'Pending IPC - Vendor Analysis',
       'Pending Vendor Analysis',
@@ -203,6 +209,8 @@ module Requisitions
         state.in?(SUPPLIER_PRICE_ENTRY_STATES) && purchase_request.shortlisted_suppliers.exists?
       when :supplier_selection
         state.in?(SUPPLIER_SELECTION_STATES) && purchase_request.shortlisted_suppliers.exists?
+      when :lpo_supplier_preview
+        state.in?(LPO_SUPPLIER_PREVIEW_STATES) && purchase_request.lpo_suppliers.exists?
       when :tax_rates
         state.in?(TAX_RATE_STATES) && current_user&.employee_id != purchase_request.initiated_by
       when :action_items

@@ -216,7 +216,13 @@ module Requisitions
         acceptances: supplier_lpo_acceptance_params,
         transition_action: 'Route to LPO Request'
       )
-      flash[:notice] = 'Purchase request routed for LPO submission'
+      flash[:notice] = if @purchase_request.current_state == 'Pending Payment Request'
+                         @transition_action_description = 'forwarded for payment request preparation because no selected supplier accepts an LPO'
+                         'No selected supplier accepts an LPO; purchase request forwarded for payment request preparation'
+                       else
+                         @transition_action_description = 'routed for LPO preparation'
+                         'Purchase request routed for LPO submission'
+                       end
       redirect_to requisitions_purchase_request_path(@purchase_request)
     rescue ActiveRecord::RecordInvalid => e
       render_lpo_check_errors(e)
@@ -406,7 +412,7 @@ module Requisitions
 
       PurchaseRequestStateTransitionNotificationService.call(
         @purchase_request,
-        action_description: TRANSITION_ACTIONS.fetch(action_name.to_sym)
+        action_description: @transition_action_description || TRANSITION_ACTIONS.fetch(action_name.to_sym)
       )
     end
   end

@@ -256,6 +256,12 @@
         <div class="my-5"></div>
     <% end %>
 
+    <%= render_section_if @purchase_request, :lpo_supplier_preview do %>
+        <% suppliers = @purchase_request.lpo_suppliers.includes(requisition_item_quotations: { requisition_item: { requisition_item_charges: :charge } }) %>
+        <%= render 'lpo_supplier_preview', purchase_request: @purchase_request, suppliers: suppliers %>
+        <div class="my-5"></div>
+    <% end %>
+
     <%= render_section_if @purchase_request, :sourcing_qoutations do %>
         <hr>
         <section class="mt-4">

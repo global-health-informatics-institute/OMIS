@@ -12,7 +12,8 @@ class PurchaseRequestSaveLpoAcceptancesService # rubocop:disable Style/Documenta
         raise ActiveRecord::RecordInvalid, purchase_request if purchase_request.errors.any?
 
         suppliers.each(&:save!)
-        transition_purchase_request!(purchase_request, transition_action)
+        action = suppliers.none?(&:accepts_lpo?) ? 'Forward to Payment Request' : transition_action
+        transition_purchase_request!(purchase_request, action)
       end
 
       purchase_request
