@@ -6,20 +6,23 @@ module Requisitions
     REQUEST_DETAIL_STATES = [
       'Pending Supervisor Review',
       'Purchase Request Declined',
-      'Pending Sourcing Quotation',
-      'Pending Vendor Analysis - Single Quotation',
-      'Pending Vendor Shortlisting - IPC',
-      'Pending Price Entry - IPC',
-      'Pending Vendor Selection - IPC',
-      'Pending Vendor Shortlisting - Multiple Quotation',
-      'Pending Price Entry - Multiple Quotation',
-      'Pending Vendor Selection - Multiple Quotation',
       'Purchase Request Recalled',
       'Pending Item Acceptance',
       'Purchase Request Complete'
     ].freeze
 
+    APPROVAL_STATES = [
+      'Pending Supervisor Review',
+      'Pending Sourcing Quotation',
+      'Purchase Request Declined',
+      'Purchase Request Recalled',
+      'Purchase Request Complete'
+    ].freeze
+
     ITEM_DETAIL_STATES = (REQUEST_DETAIL_STATES + [
+      'Pending Sourcing Quotation',
+      'Pending Vendor Shortlisting - IPC',
+      'Pending Vendor Shortlisting - Multiple Quotation',
       'Pending LPO Check',
       'Pending Payment Request',
       'Payment Request',
@@ -196,7 +199,9 @@ module Requisitions
       when :item_details
         state.in?(ITEM_DETAIL_STATES)
       when :approval
-        purchase_request.approved_by.present? || purchase_request.approved_on.present?
+        state.in?(APPROVAL_STATES) &&
+          purchase_request.approved_by.present? &&
+          purchase_request.approved_on.present?
       when :review
         purchase_request.reviewed_by.present? || purchase_request.reviewed_on.present?
       when :sourcing_qoutations
