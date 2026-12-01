@@ -238,7 +238,9 @@
         <% suppliers = @purchase_request.shortlisted_suppliers.to_a %>
         <hr>
         <%= render 'supplier_selection', items: items, suppliers: suppliers, supplier_selection_opts: supplier_selection_opts %>
-        <%= render 'vendor_selection_modal', purchase_request: @purchase_request %>
+        <% if @purchase_request.current_state.in?(Requisitions::PurchaseRequestsHelper::SUPPLIER_SELECTION_EDITABLE_STATES) %>
+            <%= render 'vendor_selection_modal', purchase_request: @purchase_request %>
+        <% end %>
         <div class="my-5"></div>
     <% end %>
 
