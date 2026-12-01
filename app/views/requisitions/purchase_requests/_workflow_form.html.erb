@@ -2,7 +2,7 @@
   # Determine which sections the current user is allowed to edit
   core_opts     = { disabled: !@purchase_request.core_editable_by?(current_user) }
   sourcing_qoutations_opts = { disabled: !@purchase_request.sourcing_qoutations_editable_by?(current_user) }
-  supplier_selection_opts = { disabled: !@purchase_request.actor?(current_user) }
+  supplier_selection_opts = supplier_selection_edit_options(@purchase_request, current_user)
   no_validation_actions = form_validation_bypass_actions
 %>
 

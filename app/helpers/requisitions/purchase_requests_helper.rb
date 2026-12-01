@@ -38,7 +38,6 @@ module Requisitions
 
     SOURCING_QOUTATION_STATES = [
       'Pending Vendor Analysis - Single Quotation',
-      'Pending LPO Check',
       'Pending LPO Request Submission',
       'Pending LPO Review - Finance Team',
       'Pending LPO Review - ED',
@@ -68,10 +67,12 @@ module Requisitions
       'Pending Price Entry - Multiple Quotation'
     ].freeze
 
-    SUPPLIER_SELECTION_STATES = [
+    SUPPLIER_SELECTION_EDITABLE_STATES = [
       'Pending Vendor Selection - IPC',
       'Pending Vendor Selection - Multiple Quotation'
     ].freeze
+
+    SUPPLIER_SELECTION_STATES = (SUPPLIER_SELECTION_EDITABLE_STATES + ['Pending LPO Check']).freeze
 
     LPO_SUPPLIER_PREVIEW_STATES = [
       'Pending LPO Request Submission',
@@ -82,7 +83,6 @@ module Requisitions
     TAX_RATE_STATES = [
       'Pending IPC - Vendor Analysis',
       'Pending Vendor Analysis',
-      'Pending LPO Check',
       'Pending LPO Request Submission',
       'Pending LPO Review - Finance Team',
       'Pending LPO Review - ED',
@@ -162,6 +162,15 @@ module Requisitions
 
       {
         readonly: !editable,
+        disabled: !editable
+      }
+    end
+
+    def supplier_selection_edit_options(purchase_request, user)
+      editable = purchase_request.current_state.in?(SUPPLIER_SELECTION_EDITABLE_STATES) &&
+                 purchase_request.actor?(user)
+
+      {
         disabled: !editable
       }
     end
