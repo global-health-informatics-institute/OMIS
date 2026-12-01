@@ -394,15 +394,15 @@ WORKFLOW_STATE_TRANSITIONS = [
   },
   {
     workflow_state_id: 'Pending Delivery Confirmation',
-    next_state: 'Item Delivery Failed',
-    action: 'Mark Delivery as Failed',
+    next_state: 'Pending Sourcing Quotation',
+    action: 'Choose Other Vendor',
     by_owner: false,
     by_supervisor: false
   },
   {
     workflow_state_id: 'Pending Delivery Confirmation',
-    next_state: 'Pending Sourcing Quotation',
-    action: 'Choose Other Vendor',
+    next_state: 'Item Delivery Failed',
+    action: 'Mark Delivery as Failed',
     by_owner: false,
     by_supervisor: false
   },
