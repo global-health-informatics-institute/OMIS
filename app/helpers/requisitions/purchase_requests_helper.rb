@@ -38,10 +38,6 @@ module Requisitions
 
     SOURCING_QOUTATION_STATES = [
       'Pending Vendor Analysis - Single Quotation',
-      'Pending LPO Request Submission',
-      'Pending LPO Review - Finance Team',
-      'Pending LPO Review - ED',
-      'Pending Delivery Confirmation',
       'Item Delivery Failed',
       'Pending Payment Request',
       'Pending Payment Request Review - Finance Team',
@@ -72,7 +68,14 @@ module Requisitions
       'Pending Vendor Selection - Multiple Quotation'
     ].freeze
 
-    SUPPLIER_SELECTION_STATES = (SUPPLIER_SELECTION_EDITABLE_STATES + ['Pending LPO Check']).freeze
+    SUPPLIER_SELECTION_STATES = (
+      SUPPLIER_SELECTION_EDITABLE_STATES + [
+        'Pending LPO Check',
+        'Pending LPO Request Submission',
+        'Pending LPO Review - Finance Team',
+        'Pending LPO Review - ED'
+      ]
+    ).freeze
 
     LPO_SUPPLIER_PREVIEW_STATES = [
       'Pending LPO Request Submission',
