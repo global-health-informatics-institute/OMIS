@@ -8,8 +8,15 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
   NBSP = Prawn::Text::NBSP
   SIGNOFF_GAP = 300
   SIGNATURE_GAP = 30 # space left above the signature line for signing
+  SIGNOFF_FONT_SIZE = 10
   STAMP_Y = 160
   STAMP_WIDTH = 180
+
+  # Item No, Description, Unit Price, Quantity, Amount. Adds up to the page width (595 - 2 * 40 margin = 515).
+  ITEM_COLUMN_WIDTHS = [38, 215, 80, 60, 122].freeze
+
+  # These charges are listed first, in this order, under the items. Any other charge follows alphabetically.
+  CHARGE_ORDER = %w[levy.rate vat.rate].freeze
 
   ONES = %w[zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
             fifteen sixteen seventeen eighteen nineteen].freeze
@@ -42,7 +49,7 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
 
         _add_info_table(pdf:, rows: info_rows)
         _add_agreement(pdf:, text:)
-        _add_items_table(pdf:, items: data[:items], total: data[:total], text:)
+        _add_items_table(pdf:, items: data[:items], summary_rows: data[:summary_rows], total: data[:total], text:)
 
         if signed
           _add_signoff_section(pdf:, signoffs: data[:signoffs], text:)
@@ -84,50 +91,75 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
       pdf.text text[:agreement], align: :justify, size: 9
       pdf.move_down 5
       pdf.text text[:validity_note], inline_format: true, size: 9
-      pdf.move_down 20
+      pdf.move_down 15
     end
 
-    def _add_items_table(pdf:, items:, total:, text:) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
+    # The items, then one row per charge (levy, VAT, ...) and the total, all in the same table.
+    def _add_items_table(pdf:, items:, summary_rows:, total:, text:) # rubocop:disable Metrics/MethodLength
       pdf.move_down 20
       ensure_space(pdf:, required_height: 120)
       pdf.move_down 8
 
-      pdf.table(_items_table_data(items, text[:item_headers]), column_widths: [38, 125, 72, 55, 65, 65, 95], header: true,
-                                         cell_style: { size: 9 }) do
+      table_data = _items_table_data(items, summary_rows, total, text)
+      pdf.table(table_data, column_widths: ITEM_COLUMN_WIDTHS, header: true, cell_style: { size: 9 }) do
         row(0).font_style = :bold
         row(0).background_color = 'EEEEEE'
-        columns(2..6).align = :right
+        columns(2..4).align = :right
       end
 
       pdf.move_down 12
       pdf.text "<b>#{text[:amount_in_words_label]}:</b> #{_amount_in_words(total, text:)}",
                inline_format: true, size: 9
-      pdf.move_down 30
+      pdf.move_down 25
     end
 
-    def _items_table_data(items, headers) # rubocop:disable Metrics/MethodLength
-      [headers] + items.map do |item|
+    def _items_table_data(items, summary_rows, total, text)
+      item_rows = items.map do |item|
         [
           item[:number].to_s,
           item[:description].to_s,
           _money(item[:unit_price]),
           item[:quantity].to_s,
-          _money(item[:vat_fee]),
-          _money(item[:levy_fee]),
-          _money(item[:total])
+          _money(item[:amount])
         ]
       end
+
+      [text[:item_headers]] + item_rows + _summary_table_rows(summary_rows, total, text)
+    end
+
+    # The label spans every column except the last so it sits right-aligned next to the amount.
+    # The summary rows (charges and total) have no borders, so they read as a block under the items grid.
+    #   Levy (1%)      1,000.00
+    #   VAT (17.5%)   17,500.00
+    #   Total        118,500.00
+    def _summary_table_rows(summary_rows, total, text) # rubocop:disable Metrics/MethodLength
+      label_span = text[:item_headers].size - 1
+
+      rows = summary_rows.map do |label, amount|
+        [
+          { content: label, colspan: label_span, align: :right, borders: [] },
+          { content: _money(amount), borders: [] }
+        ]
+      end
+
+      rows << [
+        { content: text[:total_label], colspan: label_span, align: :right, font_style: :bold,
+          background_color: 'EEEEEE', borders: [] },
+        { content: _money(total), font_style: :bold, background_color: 'EEEEEE', borders: [] }
+      ]
     end
 
     def _add_signoff_section(pdf:, signoffs:, text:)
       pdf.move_down 20
       signoffs.each do |label, name, date_label, date|
-        _write_line(
-          pdf:,
-          previous_text: "#{label}: #{NBSP}#{name || text[:unavailable_value]}",
-          next_text: "#{date_label}: #{NBSP}#{_fmt_date(date, text:)}",
-          move_down: 15, target_width: SIGNOFF_GAP
-        )
+        pdf.font_size(SIGNOFF_FONT_SIZE) do
+          _write_line(
+            pdf:,
+            previous_text: "#{label}: #{NBSP}#{name || text[:unavailable_value]}",
+            next_text: "#{date_label}: #{NBSP}#{_fmt_date(date, text:)}",
+            move_down: 15, target_width: SIGNOFF_GAP
+          )
+        end
       end
     end
 
@@ -135,19 +167,22 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
     #   Prepared By:  Name              Date Prepared: ____________
     #   Signature: ______________
     def _add_unsigned_signoff_section(pdf:, signoffs:, text:) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+      pdf.move_down 20
       signoffs.each do |label, name, date_label, _date|
         ensure_space(pdf:, required_height: 30) # a block is ~60pt tall but ensure_space already keeps a footer zone free # rubocop:disable Layout/LineLength
 
-        name_baseline = pdf.cursor - pdf.font.ascender
-        pdf.draw_text "#{label}: #{NBSP}#{name || text[:unavailable_value]}", at: [0, name_baseline]
-        _blank_field(pdf:, label: "#{date_label}:", x: SIGNOFF_GAP, baseline: name_baseline,
-                     line_end: pdf.bounds.width)
+        pdf.font_size(SIGNOFF_FONT_SIZE) do
+          name_baseline = pdf.cursor - pdf.font.ascender
+          pdf.draw_text "#{label}: #{NBSP}#{name || text[:unavailable_value]}", at: [0, name_baseline]
+          _blank_field(pdf:, label: "#{date_label}:", x: SIGNOFF_GAP, baseline: name_baseline,
+                       line_end: pdf.bounds.width)
 
-        signature_baseline = name_baseline - SIGNATURE_GAP
-        _blank_field(pdf:, label: "#{text[:signature_label]}:", x: 0, baseline: signature_baseline,
-                     line_end: SIGNOFF_GAP - 40)
+          signature_baseline = name_baseline - SIGNATURE_GAP
+          _blank_field(pdf:, label: "#{text[:signature_label]}:", x: 0, baseline: signature_baseline,
+                       line_end: SIGNOFF_GAP - 40)
 
-        pdf.move_cursor_to signature_baseline - 22
+          pdf.move_cursor_to signature_baseline - 22
+        end
       end
     end
 
@@ -221,8 +256,14 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
                    'Informatics Institute (the buyer) for the provision of the services/items specified below:',
         validity_note: "<b>Note:</b> This LPO is valid for a period of #{validity_days} days after approval date " \
                        "and payment must be made within #{payment_period} days after the item has been delivered.",
-        item_headers: ['Item No', 'Description', 'Unit Price', 'Quantity', 'VAT Fee (MWK)', 'Levy Fee (MWK)',
-                       'Total (MWK)'],
+        item_headers: ['Item No', 'Description', 'Unit Price', 'Quantity', 'Amount (MWK)'],
+        total_label: 'Total',
+        charge_labels: {
+          'levy.rate' => 'Levy',
+          'vat.rate' => 'VAT',
+          'dmvic.fee' => 'DMVIC Fee',
+          'stamp.duty.fee' => 'Stamp Duty'
+        },
         amount_in_words_label: 'Amount in words',
         signature_label: 'Signature',
         unavailable_value: '--',
@@ -233,6 +274,7 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
       }
       office_address = GlobalProperty.find_by(property: 'office.address')&.property_value ||
                        'Global Health Informatics Institute'
+      summary_rows = charge_summary_rows(items, text:)
 
       {
         text:,
@@ -249,7 +291,8 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
           ['Order Date', _fmt_date(detail.lpo_ed_approved_on, text:)]
         ],
         items:,
-        total: items.sum { |item| item[:total] },
+        summary_rows:,
+        total: items.sum { |item| item[:amount] } + summary_rows.sum { |_label, amount| amount },
         signoffs: [
           ['Prepared By', employee_name(detail.lpo_preparer), 'Date Prepared', detail.lpo_prepared_on],
           ['Reviewed By', employee_name(detail.lpo_finance_approver), 'Date Reviewed', detail.lpo_finance_approved_on],
@@ -258,35 +301,62 @@ class PurchaseRequestGenerateLpoFileService # rubocop:disable Metrics/ClassLengt
       }
     end
 
-    def lpo_items_for(supplier)
+    # Each item carries its own amount (unit price x quantity) and the charges that apply to it.
+    # The charges are added up under the items, not shown per item.
+    def lpo_items_for(supplier) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
       quotations = supplier.requisition_item_quotations.selected.includes(
         requisition_item: { requisition_item_charges: :charge }
       )
 
       quotations.map.with_index(1) do |quotation, number|
         item = quotation.requisition_item
-        subtotal = item.quantity.to_d * quotation.unit_price
-        charges = item.requisition_item_charges
+        amount = item.quantity.to_d * quotation.unit_price
 
         {
           number:,
           description: item.item_description.presence || item.item_name,
           unit_price: quotation.unit_price,
           quantity: item.quantity,
-          vat_fee: charge_total(charges, subtotal, 'vat.rate'),
-          levy_fee: charge_total(charges, subtotal, 'levy.rate'),
-          total: subtotal + charges.sum { |item_charge| charge_amount(item_charge, subtotal) }
+          amount:,
+          charges: item.requisition_item_charges.map { |item_charge| charge_line(item_charge, amount) }
         }
       end
     end
 
-    def charge_total(charges, subtotal, charge_name)
-      item_charge = charges.find { |charge| charge.charge.name == charge_name }
-      item_charge ? charge_amount(item_charge, subtotal) : 0.to_d
+    # rate is only set for percentage charges, so a fee never gets a "(x%)" in its label
+    def charge_line(item_charge, amount)
+      {
+        name: item_charge.charge.name,
+        rate: item_charge.charge.rate? ? item_charge.charge_value : nil,
+        amount: charge_amount(item_charge, amount)
+      }
     end
 
     def charge_amount(item_charge, subtotal)
       item_charge.charge.rate? ? subtotal * item_charge.charge_value : item_charge.charge_value
+    end
+
+    # One [label, amount] row per charge across all items, e.g. ["Levy (1%)", 1000], ["VAT (17.5%)", 17500].
+    # Items that carry the charge with a different rate get their own row. Each row is rounded to the cent
+    # so the rows printed on the LPO add up to the total.
+    def charge_summary_rows(items, text:)
+      lines = items.flat_map { |item| item[:charges] }
+
+      lines.group_by { |line| [line[:name], line[:rate]] }
+           .sort_by { |(name, _rate), _group| [CHARGE_ORDER.index(name) || CHARGE_ORDER.size, name] }
+           .map do |(name, rate), group|
+        [charge_label(name:, rate:, text:), group.sum { |line| line[:amount] }.round(2)]
+      end
+    end
+
+    def charge_label(name:, rate:, text:)
+      label = text[:charge_labels].fetch(name) { name.to_s.humanize }
+      rate ? "#{label} (#{percent(rate)}%)" : label
+    end
+
+    # 0.175 -> "17.5", 0.01 -> "1"
+    def percent(rate)
+      format('%g', (rate * 100).round(2))
     end
 
     def lpo_validity_days
