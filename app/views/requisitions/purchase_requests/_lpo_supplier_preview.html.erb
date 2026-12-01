@@ -14,10 +14,13 @@
       </thead>
       <tbody>
         <% suppliers.each do |supplier| %>
-          <% supplier.requisition_item_quotations.selected.each do |quotation| %>
+          <% quotations = supplier.requisition_item_quotations.selected.to_a %>
+          <% quotations.each_with_index do |quotation, quotation_index| %>
             <% item = quotation.requisition_item %>
             <tr>
-              <td class="border-2"><%= supplier.name %></td>
+              <% if quotation_index.zero? %>
+                <td class="border-2" rowspan="<%= quotations.length %>"><%= supplier.name %></td>
+              <% end %>
               <td class="border-2"><%= item.item_name %></td>
               <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
               <td class="border-2"><%= number_with_precision(supplier_quotation_total(item, quotation), precision: 2, delimiter: ',') %></td>
