@@ -18,19 +18,19 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
   SCALES = [[1_000_000_000, 'billion'], [1_000_000, 'million'], [1_000, 'thousand']].freeze
 
   class << self
-    def generate_signed_payment_voucher(purchase_request:, token:, output_path:)
-      _build_payment_voucher(purchase_request:, token:, output_path:, signed: true)
+    def generate_signed_payment_voucher(purchase_request:, supplier_fulfillment:, token:, output_path:)
+      _build_payment_voucher(purchase_request:, supplier_fulfillment:, token:, output_path:, signed: true)
     end
 
     # Same document without the token and stamp, with signature lines and blank date lines to fill in by hand.
-    def generate_unsigned_payment_voucher(purchase_request:, output_path:)
-      _build_payment_voucher(purchase_request:, output_path:, signed: false)
+    def generate_unsigned_payment_voucher(purchase_request:, supplier_fulfillment:, output_path:)
+      _build_payment_voucher(purchase_request:, supplier_fulfillment:, output_path:, signed: false)
     end
 
     private
 
-    def _build_payment_voucher(purchase_request:, output_path:, signed:, token: nil) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-      data = _payment_voucher_data(purchase_request, token:)
+    def _build_payment_voucher(purchase_request:, supplier_fulfillment:, output_path:, signed:, token: nil) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+      data = _payment_voucher_data(purchase_request, supplier_fulfillment, token:)
       info_rows = signed ? data[:info] : data[:info].reject { |label, _value| label == TOKEN_LABEL }
 
       Prawn::Document.generate(output_path, page_size: 'A4', page_layout: :portrait,
@@ -42,7 +42,7 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
 
         _add_info_table(pdf:, rows: info_rows)
         _add_terms(pdf:, payment_period_days: data[:payment_period_days])
-        _add_items_table(pdf:, item: data[:item])
+        _add_items_table(pdf:, items: data[:items], total: data[:total])
 
         if signed
           _add_signoff_section(pdf:, signoffs: data[:signoffs])
@@ -89,12 +89,12 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
       pdf.move_down 20
     end
 
-    def _add_items_table(pdf:, item:) # rubocop:disable Metrics/MethodLength
+    def _add_items_table(pdf:, items:, total:) # rubocop:disable Metrics/MethodLength
       pdf.move_down 20
       ensure_space(pdf:, required_height: 120)
       pdf.move_down 8
 
-      pdf.table(_items_table_data(item), column_widths: [38, 125, 72, 55, 65, 65, 95], header: true,
+      pdf.table(_items_table_data(items), column_widths: [38, 125, 72, 55, 65, 65, 95], header: true,
                                          cell_style: { size: 9 }) do
         row(0).font_style = :bold
         row(0).background_color = 'EEEEEE'
@@ -102,23 +102,23 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
       end
 
       pdf.move_down 12
-      pdf.text "<b>Amount in words:</b> #{_amount_in_words(item[:total])}", inline_format: true, size: 9
+      pdf.text "<b>Amount in words:</b> #{_amount_in_words(total)}", inline_format: true, size: 9
       pdf.move_down 30
     end
 
-    def _items_table_data(item) # rubocop:disable Metrics/MethodLength
-      [
-        ['Item No', 'Description', 'Unit Price', 'Quantity', 'VAT Fee (MWK)', 'Levy Fee (MWK)', 'Total (MWK)'],
-        [
-          item[:number].to_s,
-          item[:description].to_s,
-          _money(item[:unit_price]),
-          item[:quantity].to_s,
-          _money(item[:vat_fee]),
-          _money(item[:levy_fee]),
-          _money(item[:total])
-        ]
-      ]
+    def _items_table_data(items)
+      [['Item No', 'Description', 'Unit Price', 'Quantity', 'VAT Fee (MWK)', 'Levy Fee (MWK)', 'Total (MWK)']] +
+        items.map do |item|
+          [
+            item[:number].to_s,
+            item[:description].to_s,
+            _money(item[:unit_price]),
+            item[:quantity].to_s,
+            _money(item[:vat_fee]),
+            _money(item[:levy_fee]),
+            _money(item[:total])
+          ]
+        end
     end
 
     def _add_signoff_section(pdf:, signoffs:)
@@ -210,40 +210,65 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
       parts.join(' ')
     end
 
-    def _payment_voucher_data(purchase_request, token:) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
+    def _payment_voucher_data(purchase_request, supplier_fulfillment, token:) # rubocop:disable Metrics/MethodLength,Metrics/AbcSize
       detail = purchase_request.purchase_request_detail
-      item = purchase_request.requisition_items.first
+      supplier = supplier_fulfillment.supplier
+      items = supplier_items(supplier)
       {
         info: [
-          ['Payment Voucher No', "#{detail.id}GHII#{detail.requisition_id}"],
+          ['Payment Voucher No', "#{supplier_fulfillment.id}GHII#{purchase_request.requisition_id}"],
           [TOKEN_LABEL, token],
           ['Department', detail.department&.department_name],
           ['Purpose of Purchase', purchase_request.purpose],
           ['Donor', donor_name(purchase_request)],
           ['Project', project_name(purchase_request)],
-          ['Supplier Name', detail.vendor_name],
-          ['Supplier Mobile', detail.vendor_mobile_number],
-          ['Supplier Email', detail.vendor_email]
+          ['Supplier Name', supplier.name],
+          ['Supplier Mobile', supplier.mobile_number],
+          ['Supplier Email', supplier.email]
         ],
         payment_period_days: payment_period_days,
-        item: {
-          number: 1,
-          description: item.item_description,
-          unit_price: detail.unit_price,
-          quantity: item.quantity,
-          vat_fee: detail.quotation_vat,
-          levy_fee: detail.quotation_levy,
-          total: detail.quotation_total
-        },
+        items:,
+        total: items.sum { |item| item[:total] },
         signoffs: [
-          ['Prepared By', employee_name(detail.payment_request_preparer), 'Date Prepared',
-           detail.payment_request_prepared_on],
-          ['Reviewed By', employee_name(detail.payment_request_finance_approver), 'Date Reviewed',
-           detail.payment_request_finance_approved_on],
-          ['Approved By', employee_name(detail.payment_request_ed_approver), 'Date Approved',
-           detail.payment_request_ed_approved_on]
+          ['Prepared By', employee_name(supplier_fulfillment.payment_request_preparer), 'Date Prepared',
+           supplier_fulfillment.payment_request_prepared_on],
+          ['Reviewed By', employee_name(supplier_fulfillment.payment_request_finance_approver), 'Date Reviewed',
+           supplier_fulfillment.payment_request_finance_approved_on],
+          ['Approved By', employee_name(supplier_fulfillment.payment_request_ed_approver), 'Date Approved',
+           supplier_fulfillment.payment_request_ed_approved_on]
         ]
       }
+    end
+
+    def supplier_items(supplier)
+      supplier.requisition_item_quotations.selected.includes(
+        requisition_item: { requisition_item_charges: :charge }
+      ).each_with_index.map do |quotation, index|
+        item = quotation.requisition_item
+        subtotal = item.quantity.to_d * quotation.unit_price
+        levy_fee = charge_amount(item, subtotal, 'levy.rate')
+        vat_fee = charge_amount(item, subtotal, 'vat.rate')
+        total = item.requisition_item_charges.reduce(subtotal) do |running_total, item_charge|
+          item_charge.charge.rate? ? running_total + (subtotal * item_charge.charge_value) : running_total + item_charge.charge_value
+        end
+
+        {
+          number: index + 1,
+          description: item.item_description,
+          unit_price: quotation.unit_price,
+          quantity: item.quantity,
+          vat_fee:,
+          levy_fee:,
+          total: total.round(2)
+        }
+      end
+    end
+
+    def charge_amount(item, subtotal, charge_name)
+      item_charge = item.requisition_item_charges.find { |record| record.charge.name == charge_name }
+      return 0.to_d unless item_charge
+
+      item_charge.charge.rate? ? subtotal * item_charge.charge_value : item_charge.charge_value
     end
 
     def payment_period_days

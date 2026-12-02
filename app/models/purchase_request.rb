@@ -17,6 +17,8 @@ class PurchaseRequest < Requisition # rubocop:disable Style/Documentation
                                 dependent: :restrict_with_error
   has_many :shortlisted_suppliers, class_name: 'Supplier', foreign_key: :requisition_id,
                                   primary_key: :requisition_id, dependent: :delete_all
+  has_many :supplier_fulfillments, foreign_key: :requisition_id, primary_key: :requisition_id,
+                                  dependent: :delete_all
 
   belongs_to :initiator, class_name: 'Employee', foreign_key: 'initiated_by', optional: true
   belongs_to :approver,  class_name: 'Employee', foreign_key: 'approved_by',  optional: true

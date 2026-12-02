@@ -52,6 +52,9 @@ module Requisitions
 
     def show
       @purchase_request = PurchaseRequestShowService.show(params[:id])
+      @focused_supplier_fulfillment = @purchase_request.supplier_fulfillments.find_by(
+        id: params[:supplier_fulfillment_id]
+      ) if params[:supplier_fulfillment_id].present?
       load_possible_actions
     end
 
@@ -294,6 +297,66 @@ module Requisitions
       @purchase_request = PurchaseRequestMarkDeliveryAsFailedService.mark_delivery_as_failed(params[:id])
       flash[:notice] = 'Delivery marked as failed'
       redirect_to requisitions_purchase_request_path(@purchase_request)
+    end
+
+    def confirm_supplier_delivery
+      fulfillment = PurchaseRequestSupplierFulfillmentService.confirm_delivery(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id]
+      )
+      flash[:notice] = "Delivery from #{fulfillment.supplier.name} confirmed and awaiting requester acceptance"
+      redirect_to requisitions_purchase_request_path(params[:id])
+    end
+
+    def accept_supplier_items
+      fulfillment = PurchaseRequestSupplierFulfillmentService.accept_item(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id]
+      )
+      flash[:notice] = "Items from #{fulfillment.supplier.name} accepted and ready for payment request preparation"
+      redirect_to requisitions_purchase_request_path(params[:id])
+    end
+
+    def decline_supplier_items
+      fulfillment = PurchaseRequestSupplierFulfillmentService.decline_item(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id]
+      )
+      flash[:notice] = "Items from #{fulfillment.supplier.name} returned for delivery confirmation"
+      redirect_to requisitions_purchase_request_path(params[:id])
+    end
+
+    def prepare_supplier_payment_request
+      fulfillment = PurchaseRequestSupplierFulfillmentService.prepare_payment_request(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id],
+        prepared_by: workflow_actor_id
+      )
+      flash[:notice] = "Payment request for #{fulfillment.supplier.name} prepared for finance review"
+      redirect_to requisitions_purchase_request_path(params[:id])
+    end
+
+    def approve_supplier_payment_request
+      fulfillment = PurchaseRequestSupplierFulfillmentService.approve_payment_request(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id],
+        approved_by: workflow_actor_id
+      )
+      flash[:notice] = if fulfillment.completed?
+                         "Payment request for #{fulfillment.supplier.name} approved and payment voucher sent"
+                       else
+                         "Payment request for #{fulfillment.supplier.name} approved"
+                       end
+      redirect_to requisitions_purchase_request_path(params[:id])
+    end
+
+    def terminate_supplier_payment_request
+      fulfillment = PurchaseRequestSupplierFulfillmentService.terminate_payment_request(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id]
+      )
+      flash[:notice] = "Payment request for #{fulfillment.supplier.name} terminated"
+      redirect_to requisitions_purchase_request_path(params[:id])
     end
 
     def accept_item

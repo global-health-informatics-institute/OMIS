@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_30_090000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_02_100001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -497,6 +497,28 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_30_090000) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "supplier_fulfillments", force: :cascade do |t|
+    t.integer "requisition_id", null: false
+    t.bigint "supplier_id", null: false
+    t.string "status", default: "pending_delivery_confirmation", null: false
+    t.datetime "delivered_on"
+    t.datetime "accepted_on"
+    t.datetime "payment_ready_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "payment_request_prepared_by"
+    t.datetime "payment_request_prepared_on"
+    t.integer "payment_request_finance_approved_by"
+    t.datetime "payment_request_finance_approved_on"
+    t.integer "payment_request_ed_approved_by"
+    t.datetime "payment_request_ed_approved_on"
+    t.datetime "completed_on"
+    t.datetime "terminated_on"
+    t.index ["requisition_id", "supplier_id"], name: "index_supplier_fulfillments_on_requisition_id_and_supplier_id", unique: true
+    t.index ["requisition_id"], name: "index_supplier_fulfillments_on_requisition_id"
+    t.index ["supplier_id"], name: "index_supplier_fulfillments_on_supplier_id"
+  end
+
   create_table "suppliers", force: :cascade do |t|
     t.integer "requisition_id", null: false
     t.string "name", null: false
@@ -626,5 +648,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_30_090000) do
   add_foreign_key "requisition_item_quotations", "suppliers"
   add_foreign_key "requisition_supplier_charges", "charges"
   add_foreign_key "requisition_supplier_charges", "suppliers"
+  add_foreign_key "supplier_fulfillments", "requisitions", primary_key: "requisition_id"
+  add_foreign_key "supplier_fulfillments", "suppliers"
   add_foreign_key "suppliers", "requisitions", primary_key: "requisition_id"
 end

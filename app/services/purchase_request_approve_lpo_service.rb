@@ -27,6 +27,7 @@ class PurchaseRequestApproveLpoService # rubocop:disable Style/Documentation
       ActiveRecord::Base.transaction do
         purchase_request.purchase_request_detail.update!(approval_attributes)
         purchase_request.update!(workflow_state_id: transition.next_state)
+        PurchaseRequestSupplierFulfillmentService.create_for_lpo_suppliers!(purchase_request) if approval_attributes.key?(:lpo_ed_approved_by)
       end
       PurchaseRequestSendLpoDocumentsService.call(purchase_request) if approval_attributes.key?(:lpo_ed_approved_by)
 

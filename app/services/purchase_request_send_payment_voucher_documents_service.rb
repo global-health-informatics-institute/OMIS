@@ -10,19 +10,20 @@ class PurchaseRequestSendPaymentVoucherDocumentsService # rubocop:disable Style/
   ].freeze
 
   class << self
-    def call(purchase_request)
-      new(purchase_request).call
+    def call(supplier_fulfillment)
+      new(supplier_fulfillment).call
     end
   end
 
-  def initialize(purchase_request)
-    @purchase_request = purchase_request
+  def initialize(supplier_fulfillment)
+    @supplier_fulfillment = supplier_fulfillment
+    @purchase_request = supplier_fulfillment.purchase_request
   end
 
   def call # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
     raise ArgumentError, 'The Executive Director approver has no email address' if ed_email.blank?
 
-    Dir.mktmpdir("payment-voucher-#{purchase_request.requisition_id}-") do |directory|
+    Dir.mktmpdir("payment-voucher-#{purchase_request.requisition_id}-supplier-#{supplier_fulfillment.supplier_id}-") do |directory|
       signed_payment_voucher_path = File.join(directory, 'signed_payment_voucher.pdf')
       unsigned_payment_voucher_path = File.join(directory, 'unsigned_payment_voucher.pdf')
       token = SecureRandom.alphanumeric
@@ -30,16 +31,19 @@ class PurchaseRequestSendPaymentVoucherDocumentsService # rubocop:disable Style/
 
       PurchaseRequestGeneratePaymentVoucherFileService.generate_signed_payment_voucher(
         purchase_request:,
+        supplier_fulfillment:,
         token:,
         output_path: signed_payment_voucher_path
       )
       PurchaseRequestGeneratePaymentVoucherFileService.generate_unsigned_payment_voucher(
         purchase_request:,
+        supplier_fulfillment:,
         output_path: unsigned_payment_voucher_path
       )
 
       PurchaseRequestMailer.payment_voucher_documents(
         purchase_request,
+        supplier_fulfillment,
         ed_email,
         senior_finance_emails,
         signed_payment_voucher_path,
@@ -50,10 +54,10 @@ class PurchaseRequestSendPaymentVoucherDocumentsService # rubocop:disable Style/
 
   private
 
-  attr_reader :purchase_request
+  attr_reader :purchase_request, :supplier_fulfillment
 
   def ed_email
-    @ed_email ||= email_for(purchase_request.purchase_request_detail.payment_request_ed_approver)
+    @ed_email ||= email_for(supplier_fulfillment.payment_request_ed_approver)
   end
 
   def senior_finance_emails

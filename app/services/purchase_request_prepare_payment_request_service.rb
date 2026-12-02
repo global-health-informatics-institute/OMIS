@@ -10,6 +10,7 @@ class PurchaseRequestPreparePaymentRequestService # rubocop:disable Style/Docume
 
     def transition_purchase_request(id, action, prepared_by)
       purchase_request = PurchaseRequest.find(id)
+      PurchaseRequestSupplierFulfillmentService.ensure_parent_workflow_available!(purchase_request)
       transition = WorkflowStateTransition.find_by!(
         workflow_state_id: purchase_request.workflow_state_id,
         action: action

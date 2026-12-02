@@ -97,6 +97,7 @@
         <div class="my-5"></div>
     <% end %>
 
+    <% if @focused_supplier_fulfillment.nil? || @purchase_request.current_state == 'Pending Delivery Confirmation' %>
     <%= render_section_if @purchase_request, :item_details do %>
         <div class="request-items-list mt-3" data-controller="item-wizard">
             <%= form.fields_for :requisition_items do |item_form| %>
@@ -161,7 +162,9 @@
             <% end %>
         </div>
         <div class="my-5"></div>
+        <hr>
 
+    <% end %>
     <% end %>
 
 
@@ -265,6 +268,18 @@
         <div class="my-5"></div>
     <% end %>
 
+    <%= render_section_if @purchase_request, :supplier_fulfillments do %>
+        <% fulfillments = if @focused_supplier_fulfillment
+                            SupplierFulfillment.where(id: @focused_supplier_fulfillment.id)
+                          else
+                            @purchase_request.supplier_fulfillments
+                          end %>
+        <%= render 'supplier_fulfillments',
+                   purchase_request: @purchase_request,
+                   fulfillments: fulfillments.includes(supplier: { requisition_item_quotations: { requisition_item: { requisition_item_charges: :charge } } }) %>
+        <div class="my-5"></div>
+    <% end %>
+
     <%= render_section_if @purchase_request, :sourcing_qoutations do %>
         <hr>
         <section class="mt-4">
@@ -301,7 +316,8 @@
         <% if @possible_actions.present? %>
             <div class="row p-3">
                 <div class="col gap-2 d-flex">
-                    <% @possible_actions.reject { |action| @purchase_request.current_state == 'Pending LPO Check' && action == 'Forward to Payment Request' }.each do |action| %>
+                    <% child_fulfillment_actions = ['Choose Other Vendor', 'Confirm Delivery', 'Mark Delivery as Failed', 'Accept Item', 'Decline Item', 'Prepare Payment Request', 'Approve Payment Request', 'Terminate Payment Request'] %>
+                    <% @possible_actions.reject { |action| (@purchase_request.current_state == 'Pending LPO Check' && action == 'Forward to Payment Request') || (@purchase_request.supplier_fulfillments.exists? && action.in?(child_fulfillment_actions)) }.each do |action| %>
                         <% action_label = purchase_request_action_label(action) %>
                         <% if action == 'Require IPC Review' %>
                             <%= link_to action_label,

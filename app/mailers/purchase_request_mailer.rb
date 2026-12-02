@@ -58,24 +58,27 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
 
   def payment_voucher_documents( # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
     purchase_request,
+    supplier_fulfillment,
     recipient_email,
     cc_emails,
     signed_payment_voucher_path,
     unsigned_payment_voucher_path
   )
     @purchase_request = purchase_request
+    @supplier_fulfillment = supplier_fulfillment
     @requester_name = purchase_request.initiator&.person&.full_name || 'the requester'
-    @recipient_name = purchase_request.purchase_request_detail.payment_request_ed_approver&.person&.full_name || 'Executive Director' # rubocop:disable Layout/LineLength
+    @recipient_name = supplier_fulfillment.payment_request_ed_approver&.person&.full_name || 'Executive Director'
 
-    attachments["signed_payment_voucher_#{purchase_request.requisition_id}.pdf"] =
+    attachment_prefix = "payment_voucher_#{purchase_request.requisition_id}_supplier_#{supplier_fulfillment.supplier_id}"
+    attachments["signed_#{attachment_prefix}.pdf"] =
       File.binread(signed_payment_voucher_path)
-    attachments["unsigned_payment_voucher_#{purchase_request.requisition_id}.pdf"] =
+    attachments["unsigned_#{attachment_prefix}.pdf"] =
       File.binread(unsigned_payment_voucher_path)
 
     mail(
       to: recipient_email,
       cc: cc_emails,
-      subject: "Payment voucher documents: #{purchase_request.purpose}"
+      subject: "Payment voucher documents: #{purchase_request.purpose} — #{supplier_fulfillment.supplier.name}"
     )
   end
 end

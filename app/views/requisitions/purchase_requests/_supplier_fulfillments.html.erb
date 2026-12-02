@@ -1,0 +1,64 @@
+<% fulfillments.each do |fulfillment| %>
+  <% supplier = fulfillment.supplier %>
+    <h4 class="mb-1"><%= supplier.name %> - Supplier Fulfillment</h4>
+    <p class="text-muted mb-4">Each supplier progresses independently through delivery, item acceptance, and payment preparation.</p>
+    <div class="table-responsive border border-2 border-dark">
+      <table class="table table-bordered table-striped align-middle mb-0">
+        <thead class="table-secondary">
+          <tr>
+            <th class="border-2 border-dark">Item</th>
+            <th class="border-2 border-dark">Qty</th>
+            <th class="border-2 border-dark">Quoted Total (MWK)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% supplier.requisition_item_quotations.selected.includes(requisition_item: { requisition_item_charges: :charge }).each do |quotation| %>
+            <% item = quotation.requisition_item %>
+            <tr>
+              <td class="border-2"><%= item.item_name %></td>
+              <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
+              <td class="border-2"><%= number_with_precision(supplier_quotation_total(item, quotation), precision: 2, delimiter: ',') %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 pt-4">
+      <% if fulfillment.pending_delivery_confirmation? && purchase_request.actor?(current_user) %>
+        <%= button_tag 'Confirm Delivery',
+                        type: :submit,
+                        formaction: confirm_supplier_delivery_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                        formnovalidate: true,
+                        class: 'btn btn-primary',
+                        data: { turbo_confirm: "Confirm delivery from #{supplier.name}?" } %>
+      <% elsif fulfillment.pending_item_acceptance? && purchase_request.requester?(current_user) %>
+        <%= button_tag 'Accept Items',
+                        type: :submit,
+                        formaction: accept_supplier_items_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                        formnovalidate: true,
+                        class: 'btn btn-success',
+                        data: { turbo_confirm: "Accept the items delivered by #{supplier.name}?" } %>
+        <%= button_tag 'Decline Items',
+                        type: :submit,
+                        formaction: decline_supplier_items_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                        formnovalidate: true,
+                        class: 'btn btn-danger',
+                        data: { turbo_confirm: "Return #{supplier.name}'s items for delivery confirmation?" } %>
+        <% elsif fulfillment.payment_action_available_to?(current_user) %>
+          <% payment_route = fulfillment.pending_payment_request? ? :prepare_supplier_payment_request : :approve_supplier_payment_request %>
+          <%= button_tag fulfillment.payment_action,
+                         type: :submit,
+                         formaction: send("#{payment_route}_requisitions_purchase_request_path", purchase_request, supplier_fulfillment_id: fulfillment.id),
+                         formnovalidate: true,
+                         class: 'btn btn-primary',
+                         data: { turbo_confirm: "#{fulfillment.payment_action} for #{supplier.name}?" } %>
+          <%= button_tag 'Terminate Payment Request',
+                         type: :submit,
+                         formaction: terminate_supplier_payment_request_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                         formnovalidate: true,
+                         class: 'btn btn-danger',
+                         data: { turbo_confirm: "Terminate the payment request for #{supplier.name}?" } %>
+      <% end %>
+    </div>
+<% end %>
