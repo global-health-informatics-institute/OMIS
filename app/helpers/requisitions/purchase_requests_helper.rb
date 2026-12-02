@@ -368,11 +368,11 @@ module Requisitions
       fulfillment.status.humanize
     end
 
-    def supplier_fulfillment_status_class(fulfillment)
+    def supplier_fulfillment_status_class(fulfillment) # rubocop:disable Metrics/CyclomaticComplexity
       case fulfillment.status
       when 'pending_delivery_confirmation' then 'text-bg-info'
       when 'pending_item_acceptance' then 'text-bg-warning'
-      when 'pending_payment_request' then 'text-bg-success'
+      when 'pending_payment_request' then 'text-bg-info'
       when 'pending_payment_request_review_finance', 'pending_payment_request_review_ed' then 'text-bg-primary'
       when 'completed' then 'text-bg-success'
       when 'payment_terminated' then 'text-bg-danger'
