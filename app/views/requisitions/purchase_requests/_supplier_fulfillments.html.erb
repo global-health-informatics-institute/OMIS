@@ -1,6 +1,6 @@
 <% fulfillments.each do |fulfillment| %>
   <% supplier = fulfillment.supplier %>
-    <h4 class="mb-1"><%= supplier.name %> - Supplier Fulfillment</h4>
+    <h6 class="mb-1"><%= supplier.name %> - Supplier Fulfillment</h6>
     <p class="text-muted mb-4">Each supplier progresses independently through delivery, item acceptance, and payment preparation.</p>
     <div class="table-responsive border border-2 border-dark">
       <table class="table table-bordered table-striped align-middle mb-0">
@@ -30,7 +30,7 @@
                         type: :submit,
                         formaction: confirm_supplier_delivery_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
                         formnovalidate: true,
-                        class: 'btn btn-primary',
+                        class: 'btn btn-success',
                         data: { turbo_confirm: "Confirm delivery from #{supplier.name}?" } %>
       <% elsif fulfillment.pending_item_acceptance? && purchase_request.requester?(current_user) %>
         <%= button_tag 'Accept Items',

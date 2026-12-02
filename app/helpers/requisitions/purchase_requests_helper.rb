@@ -117,14 +117,14 @@ module Requisitions
         'bg-success text-white'
       when 'purchase request rescinded', 'purchase request declined', 'voided', 'item delivery failed'
         'bg-danger text-white'
-      when 'purchase request recalled', 'draft', 'pending submission'
+      when 'purchase request recalled', 'draft', 'pending submission', 'pending delivery confirmation'
         'bg-warning text-dark'
       when 'under review', 'pending review',
         'pending sourcing quotation', 'pending vendor analysis - single quotation',
         'pending vendor shortlisting - ipc', 'pending price entry - ipc', 'pending vendor selection - ipc',
         'pending vendor shortlisting - multiple quotation', 'pending price entry - multiple quotation',
         'pending vendor selection - multiple quotation', 'pending lpo check', 'pending lpo request submission',
-        'pending lpo review - finance team', 'pending lpo review - ed', 'pending delivery confirmation',
+        'pending lpo review - finance team', 'pending lpo review - ed',
         'pending item acceptance', 'pending payment request', 'pending payment request review - finance team',
         'pending payment request review (payment voucher) - ed', 'pending payment request review - ed',
         'pending payment request review (payment voucher) - finance team'

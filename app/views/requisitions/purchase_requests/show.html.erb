@@ -10,9 +10,11 @@
                     <h5 class="mb-0">Purchase Request #<%= @purchase_request.requisition_id %></h5>
                 </div>
                 <div class="col text-end">
-                    <span class="badge <%= purchase_request_state_badge_class(@purchase_request.current_state) %> p-3 fs-6">
-                        <%= @purchase_request.current_state %>
-                        </span>
+                    <% displayed_status = @focused_supplier_fulfillment ? supplier_fulfillment_status_label(@focused_supplier_fulfillment) : @purchase_request.current_state %>
+                    <% displayed_status_class = @focused_supplier_fulfillment ? supplier_fulfillment_status_class(@focused_supplier_fulfillment) : purchase_request_state_badge_class(@purchase_request.current_state) %>
+                    <span class="badge <%= displayed_status_class %> p-3 fs-6">
+                        <%= displayed_status %>
+                    </span>
                 </div>
             </div>
         </div>
