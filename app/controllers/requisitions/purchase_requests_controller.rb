@@ -305,7 +305,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id]
       )
       flash[:notice] = "Delivery from #{fulfillment.supplier.name} confirmed and awaiting requester acceptance"
-      redirect_to requisitions_purchase_request_path(params[:id])
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
 
     def accept_supplier_items
@@ -314,7 +314,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id]
       )
       flash[:notice] = "Items from #{fulfillment.supplier.name} accepted and ready for payment request preparation"
-      redirect_to requisitions_purchase_request_path(params[:id])
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
 
     def decline_supplier_items
@@ -323,7 +323,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id]
       )
       flash[:notice] = "Items from #{fulfillment.supplier.name} returned for delivery confirmation"
-      redirect_to requisitions_purchase_request_path(params[:id])
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
 
     def prepare_supplier_payment_request
@@ -333,7 +333,7 @@ module Requisitions
         prepared_by: workflow_actor_id
       )
       flash[:notice] = "Payment request for #{fulfillment.supplier.name} prepared for finance review"
-      redirect_to requisitions_purchase_request_path(params[:id])
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
 
     def approve_supplier_payment_request
@@ -347,7 +347,7 @@ module Requisitions
                        else
                          "Payment request for #{fulfillment.supplier.name} approved"
                        end
-      redirect_to requisitions_purchase_request_path(params[:id])
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
 
     def terminate_supplier_payment_request
@@ -356,7 +356,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id]
       )
       flash[:notice] = "Payment request for #{fulfillment.supplier.name} terminated"
-      redirect_to requisitions_purchase_request_path(params[:id])
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
 
     def accept_item

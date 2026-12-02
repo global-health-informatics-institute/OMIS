@@ -83,7 +83,7 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
       SupplierFulfillment.includes(:supplier, purchase_request: :initiator)
                          .where(status:)
                          .map { |fulfillment| fulfillment_action(fulfillment, payment_action_label(status)) }
-    end.flatten
+    end.flatten(1)
   end
 
   def payment_action_label(status)
@@ -98,9 +98,16 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
     purchase_request = fulfillment.purchase_request
     [
       "#{action} #{fulfillment.supplier.name} for #{purchase_request.purpose}",
-      "/requisitions/purchase_requests/#{purchase_request.requisition_id}?supplier_fulfillment_id=#{fulfillment.id}",
+      fulfillment_path(purchase_request, fulfillment),
       'purchase_requests'
     ]
+  end
+
+  def fulfillment_path(purchase_request, fulfillment)
+    Rails.application.routes.url_helpers.requisitions_purchase_request_path(
+      purchase_request.requisition_id,
+      supplier_fulfillment_id: fulfillment.id
+    )
   end
 
   def action_description(purchase_request)
