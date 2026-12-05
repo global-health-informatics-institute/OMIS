@@ -187,7 +187,9 @@ module Requisitions
       Department.order(:department_name).pluck(:department_name, :department_id)
     end
 
-    def workflow_step_information(purchase_request)
+    def workflow_step_information(purchase_request, supplier_fulfillment: nil) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+      return supplier_fulfillment_step_information(purchase_request, supplier_fulfillment) if supplier_fulfillment
+
       workflow_state = purchase_request.workflow_state
       return { description: 'Workflow information is unavailable.', actors: [], next_steps: [] } unless workflow_state
 
@@ -205,6 +207,18 @@ module Requisitions
           }
         end
       }
+    end
+
+    def charge_snapshot_label(charge_record)
+      "#{charge_display_label(charge_record.charge)} (#{charge_snapshot_value(charge_record)})"
+    end
+
+    def charge_snapshot_value(charge_record)
+      if charge_record.charge.rate?
+        number_to_percentage(charge_record.charge_value * 100, precision: 2, strip_insignificant_zeros: true)
+      else
+        number_with_delimiter(charge_record.charge_value)
+      end
     end
 
     def show_section?(purchase_request, section) # rubocop:disable Metrics/CyclomaticComplexity,Metrics/AbcSize,Metrics/MethodLength,Metrics/PerceivedComplexity
@@ -334,6 +348,17 @@ module Requisitions
       }.fetch(charge.name, charge.name.humanize)
     end
 
+    def charge_display_label(charge)
+      {
+        'levy.rate' => 'Levy',
+        'vat.rate' => 'VAT',
+        'dmvic.fee' => 'DMVIC Fee',
+        'stamp.duty.fee' => 'Stamp Duty Fee',
+        'service.withholding.tax.rate' => 'Service Withholding Tax',
+        'supplies.withholding.tax.rate' => 'Supplies Withholding Tax'
+      }.fetch(charge.name, charge.name.tr('.', ' ').humanize)
+    end
+
     def vendor_analysis_charge_label(charge)
       label = {
         'levy.rate' => 'Attracts Levy?',
@@ -409,6 +434,52 @@ module Requisitions
     end
 
     private
+
+    def supplier_fulfillment_step_information(purchase_request, fulfillment)
+      supplier_name = fulfillment.supplier.name
+
+      case fulfillment.status
+      when 'pending_delivery_confirmation'
+        {
+          description: "Items from #{supplier_name} are awaiting delivery confirmation.",
+          actors: ['the finance team'],
+          next_steps: [{ action: 'Confirm Delivery', description: 'Moves this supplier fulfillment to item acceptance.' }]
+        }
+      when 'pending_item_acceptance'
+        {
+          description: "The requester must confirm whether the items delivered by #{supplier_name} were accepted.",
+          actors: ['the requester'],
+          next_steps: [
+            { action: 'Accept Items', description: 'Makes this supplier fulfillment ready for payment preparation.' },
+            { action: 'Decline Items', description: 'Returns this supplier fulfillment to delivery confirmation.' }
+          ]
+        }
+      when 'pending_payment_request'
+        {
+          description: "Accepted items from #{supplier_name} are ready for payment request preparation.",
+          actors: ['the finance team'],
+          next_steps: [{ action: 'Prepare Payment Request', description: 'Sends this supplier fulfillment for finance review.' }]
+        }
+      when 'pending_payment_request_review_finance'
+        {
+          description: "The payment request for #{supplier_name} is awaiting finance review.",
+          actors: ['the finance team'],
+          next_steps: [{ action: 'Approve Payment Request', description: 'Sends this supplier fulfillment to the Executive Director for approval.' }]
+        }
+      when 'pending_payment_request_review_ed'
+        {
+          description: "The payment request for #{supplier_name} is awaiting Executive Director approval.",
+          actors: ['the Executive Director'],
+          next_steps: [{ action: 'Approve Payment Request', description: 'Completes this supplier fulfillment and sends its payment voucher.' }]
+        }
+      when 'completed'
+        { description: "The fulfillment for #{supplier_name} is complete.", actors: [], next_steps: [] }
+      when 'payment_terminated'
+        { description: "The payment request for #{supplier_name} was terminated.", actors: [], next_steps: [] }
+      else
+        { description: "The fulfillment for #{supplier_name} is being processed.", actors: [], next_steps: [] }
+      end
+    end
 
     def workflow_step_actors(workflow_state_id, transitions) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
       workflow_state = WorkflowState.find_by(workflow_state_id: workflow_state_id)

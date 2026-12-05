@@ -1,28 +1,55 @@
 <% fulfillments.each do |fulfillment| %>
   <% supplier = fulfillment.supplier %>
+  <% quotations = supplier.requisition_item_quotations.selected.includes(requisition_item: { requisition_item_charges: :charge }).to_a %>
+  <% item_charges = quotations.flat_map { |quotation| quotation.requisition_item.requisition_item_charges.to_a }.uniq { |charge_record| [charge_record.charge_id, charge_record.charge_value] } %>
+  <% supplier_charges = supplier.requisition_supplier_charges.includes(:charge).select { |charge_record| charge_record.charge.applies_to_supplier? } %>
     <h6 class="mb-1"><%= supplier.name %> - Supplier Fulfillment</h6>
     <p class="text-muted mb-4">Each supplier progresses independently through delivery, item acceptance, and payment preparation.</p>
-    <div class="table-responsive border border-2 border-dark">
-      <table class="table table-bordered table-striped align-middle mb-0">
-        <thead class="table-secondary">
-          <tr>
-            <th class="border-2 border-dark">Item</th>
-            <th class="border-2 border-dark">Qty</th>
-            <th class="border-2 border-dark">Quoted Total (MWK)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% supplier.requisition_item_quotations.selected.includes(requisition_item: { requisition_item_charges: :charge }).each do |quotation| %>
-            <% item = quotation.requisition_item %>
+    <section class="border border-2 border-dark rounded p-3">
+      <div class="table-responsive border border-2 border-dark">
+        <table class="table table-bordered table-striped align-middle mb-0">
+          <thead class="table-secondary">
             <tr>
-              <td class="border-2"><%= item.item_name %></td>
-              <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
-              <td class="border-2"><%= number_with_precision(supplier_quotation_total(item, quotation), precision: 2, delimiter: ',') %></td>
+              <th class="border-2 border-dark">Item</th>
+              <th class="border-2 border-dark">Description</th>
+              <th class="border-2 border-dark">Qty</th>
+              <th class="border-2 border-dark">Unit Price (MWK)</th>
+              <th class="border-2 border-dark">Quoted Total (MWK)</th>
             </tr>
-          <% end %>
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            <% quotations.each do |quotation| %>
+              <% item = quotation.requisition_item %>
+              <tr>
+                <td class="border-2"><%= item.item_name %></td>
+                <td class="border-2"><%= item.item_description %></td>
+                <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
+                <td class="border-2"><%= number_with_precision(quotation.unit_price, precision: 2, delimiter: ',') %></td>
+                <td class="border-2"><%= number_with_precision(supplier_quotation_total(item, quotation), precision: 2, delimiter: ',') %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if item_charges.any? || supplier_charges.any? %>
+        <table class="table table-borderless align-middle mb-0">
+          <tbody>
+            <% item_charges.each do |charge_record| %>
+              <tr>
+                <td class="border-0 w-75 text-end pe-4"><strong><%= charge_display_label(charge_record.charge) %></strong></td>
+                <td class="border-0 w-25 text-end"><%= charge_snapshot_value(charge_record) %></td>
+              </tr>
+            <% end %>
+            <% supplier_charges.each do |charge_record| %>
+              <tr>
+                <td class="border-0 w-75 text-end pe-4"><strong><%= charge_display_label(charge_record.charge) %></strong></td>
+                <td class="border-0 w-25 text-end"><%= charge_snapshot_value(charge_record) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </section>
 
     <div class="d-flex justify-content-end gap-2 pt-4">
       <% if fulfillment.pending_delivery_confirmation? && purchase_request.actor?(current_user) %>

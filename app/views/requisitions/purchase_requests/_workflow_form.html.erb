@@ -358,7 +358,9 @@
         <div class="my-5"></div>
     <% end %>
 
-    <%= render 'workflow_step_card', purchase_request: @purchase_request %>
+    <%= render 'workflow_step_card',
+               purchase_request: @purchase_request,
+               supplier_fulfillment: @focused_supplier_fulfillment %>
 
   </div>
 <% end %>
