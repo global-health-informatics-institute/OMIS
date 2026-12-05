@@ -128,7 +128,7 @@ module Requisitions
         'pending item acceptance', 'pending payment request', 'pending payment request review - finance team',
         'pending payment request review (payment voucher) - ed', 'pending payment request review - ed',
         'pending payment request review (payment voucher) - finance team'
-        'bg-info text-black'
+        'text-bg-dark bg-opacity-75'
       else
         'bg-secondary text-white'
       end
@@ -297,7 +297,7 @@ module Requisitions
     end
 
     def quotation_cap_threshold(purchase_request)
-      return PurchaseRequest.multiple_quotations_threshold if
+      PurchaseRequest.multiple_quotations_threshold if
         purchase_request.current_state.in?([
                                              'Pending Vendor Analysis - Single Quotation',
                                              'Pending Price Entry - Multiple Quotation'
@@ -307,7 +307,7 @@ module Requisitions
     end
 
     def quotation_cap_upper_threshold(purchase_request)
-      return PurchaseRequest.ipc_threshold if
+      PurchaseRequest.ipc_threshold if
         purchase_request.current_state == 'Pending Price Entry - Multiple Quotation'
     end
 
@@ -368,12 +368,11 @@ module Requisitions
       fulfillment.status.humanize
     end
 
-    def supplier_fulfillment_status_class(fulfillment) # rubocop:disable Metrics/CyclomaticComplexity
+    def supplier_fulfillment_status_class(fulfillment)
       case fulfillment.status
-      when 'pending_delivery_confirmation' then 'text-bg-info'
-      when 'pending_item_acceptance' then 'text-bg-warning'
-      when 'pending_payment_request' then 'text-bg-info'
-      when 'pending_payment_request_review_finance', 'pending_payment_request_review_ed' then 'text-bg-primary'
+      when 'pending_delivery_confirmation', 'pending_item_acceptance', 'pending_payment_request',
+        'pending_payment_request_review_finance', 'pending_payment_request_review_ed'
+        'text-bg-dark bg-opacity-75'
       when 'completed' then 'text-bg-success'
       when 'payment_terminated' then 'text-bg-danger'
       when 'delivery_failed' then 'text-bg-danger'
