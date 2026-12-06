@@ -594,7 +594,7 @@ GLOBAL_PROPERTIES = [
   {
     property: 'service.withholding.tax.rate',
     property_value: '0.2',
-    description: 'Current service withholding tax rate applied to a supplier not the separate items. For example, a 2% service withholding tax rate is represented as 0.02.' # rubocop:disable Layout/LineLength
+    description: 'Current service withholding tax rate applied to a supplier not the separate items. For example, a 20% service withholding tax rate is represented as 0.2.' # rubocop:disable Layout/LineLength
   }, # tax
   {
     property: 'supplies.withholding.tax.rate',
