@@ -20,12 +20,21 @@
         </p>
       <% end %>
 
-      <p>
-        Please be informed that the purchase request submitted by <strong><%= @requester_name %></strong> on
-        <strong><%= @submitted_on.strftime('%d %B %Y') %></strong>
-        for <em>"<%= @purchase_request.purpose %>"</em> is now marked as
-        <strong><%= @current_state %></strong> and requires your review or action.
-      </p>
+      <% if @actor_is_requester %>
+        <p>
+          Please be informed that your purchase request, submitted on
+          <strong><%= @submitted_on.strftime('%d %B %Y') %></strong> for
+          <em>"<%= @purchase_request.purpose %>"</em>, is now marked as
+          <strong><%= @current_state %></strong> and requires your review or action.
+        </p>
+      <% else %>
+        <p>
+          Please be informed that a purchase request submitted by <strong><%= @requester_name %></strong> on
+          <strong><%= @submitted_on.strftime('%d %B %Y') %></strong>
+          for <em>"<%= @purchase_request.purpose %>"</em> is now marked as
+          <strong><%= @current_state %></strong> and requires your review or action.
+        </p>
+      <% end %>
 
       <% if @committee_meeting %>
         <p>

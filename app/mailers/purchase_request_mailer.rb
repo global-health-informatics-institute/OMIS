@@ -29,6 +29,7 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
     @committee_meeting = committee_meeting
     @stand_in_for_name = stand_in_for&.person&.full_name
     @submitted_on = purchase_request.initiated_on || purchase_request.created_at.to_date
+    @actor_is_requester = requester&.employee_id == actor&.employee_id
 
     mail(
       to: recipient_email,
