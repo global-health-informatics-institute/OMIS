@@ -1,13 +1,17 @@
+<% removable = local_assigns.fetch(:removable, true) %>
+<% heading = local_assigns.fetch(:heading, "Supplier #{supplier_index.to_i + 1}") %>
 <div class="col-md-6" data-supplier-list-target="card">
   <section class="card border-dark shadow-sm h-100">
     <div class="card-header bg-light border-bottom border-dark d-flex justify-content-between align-items-center">
-      <h6 class="mb-0" data-supplier-list-target="heading"></h6>
-      <button type="button"
-              class="btn btn-sm btn-danger"
-              data-supplier-list-target="remove"
-              data-action="supplier-list#remove">
-        Remove
-      </button>
+      <h6 class="mb-0" data-supplier-list-target="heading"><%= heading %></h6>
+      <% if removable %>
+        <button type="button"
+                class="btn btn-sm btn-danger"
+                data-supplier-list-target="remove"
+                data-action="supplier-list#remove">
+          Remove
+        </button>
+      <% end %>
     </div>
     <div class="card-body">
       <div class="mb-3">

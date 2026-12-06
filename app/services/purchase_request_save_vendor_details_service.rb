@@ -45,9 +45,13 @@ class PurchaseRequestSaveVendorDetailsService # rubocop:disable Style/Documentat
     end
 
     def validate!(purchase_request, suppliers)
-      minimum = minimum_supplier_count
+      minimum = minimum_supplier_count(purchase_request)
       if suppliers.size < minimum
         purchase_request.errors.add(:base, "At least #{minimum} suppliers must be saved before price entry")
+      end
+
+      if single_quotation_shortlisting?(purchase_request) && suppliers.size > 1
+        purchase_request.errors.add(:base, 'Only one supplier can be saved for a single quotation')
       end
 
       suppliers.each do |entry|
@@ -66,8 +70,14 @@ class PurchaseRequestSaveVendorDetailsService # rubocop:disable Style/Documentat
       raise ActiveRecord::RecordInvalid, purchase_request if purchase_request.errors.any?
     end
 
-    def minimum_supplier_count
+    def minimum_supplier_count(purchase_request)
+      return 1 if single_quotation_shortlisting?(purchase_request)
+
       PurchaseRequest.multiple_quotations_required
+    end
+
+    def single_quotation_shortlisting?(purchase_request)
+      purchase_request.current_state == 'Pending Vendor Shortlisting - Single Quotation'
     end
 
     def supplier_withholding_tax_charge(charge_id)

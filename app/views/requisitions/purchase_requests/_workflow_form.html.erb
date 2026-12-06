@@ -200,23 +200,37 @@
 
     <%# Sourcing Section %>
     <%= render_section_if @purchase_request, :supplier_shortlisting do %>
-        <% supplier_count = supplier_shortlisting_minimum %>
-        <% suppliers = @purchase_request.shortlisted_suppliers.presence || Array.new(supplier_count) { Supplier.new } %>
+        <% single_quotation = @purchase_request.current_state == 'Pending Vendor Shortlisting - Single Quotation' %>
+        <% supplier_count = supplier_shortlisting_minimum(@purchase_request) %>
+        <% suppliers = if single_quotation
+                         [@purchase_request.shortlisted_suppliers.first || Supplier.new]
+                       else
+                         @purchase_request.shortlisted_suppliers.presence || Array.new(supplier_count) { Supplier.new }
+                       end %>
         <section class="mt-4"
                  data-controller="supplier-list"
                  data-supplier-list-minimum-value="<%= supplier_count %>">
             <h6 class="mb-1">Supplier Shortlisting</h6>
-            <p class="text-muted small mb-3">Record at least <%= supplier_count %> suppliers before entering quotation prices.</p>
+            <p class="text-muted small mb-3">
+                <%= single_quotation ? 'Record the supplier providing this quotation.' : "Record at least #{supplier_count} suppliers before entering quotation prices." %>
+            </p>
             <div class="row g-3" data-supplier-list-target="rows">
                 <% suppliers.each_with_index do |supplier, supplier_index| %>
-                    <%= render 'supplier_fields', supplier: supplier, supplier_index: supplier_index %>
+                    <%= render 'supplier_fields',
+                               supplier: supplier,
+                               supplier_index: supplier_index,
+                               heading: single_quotation ? 'Supplier' : "Supplier #{supplier_index + 1}",
+                               removable: !single_quotation %>
                 <% end %>
             </div>
+            <% unless single_quotation %>
             <template data-supplier-list-target="template">
                 <%= render 'supplier_fields', supplier: Supplier.new, supplier_index: 'NEW_RECORD' %>
             </template>
             <button type="button" class="btn btn-outline-primary mt-3" data-action="supplier-list#add">Add another supplier</button>
+            <% end %>
         </section>
+        <hr>
         <div class="my-5"></div>
     <% end %>
 

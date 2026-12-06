@@ -47,6 +47,7 @@ module Requisitions
     ].freeze
 
     SUPPLIER_SHORTLISTING_STATES = [
+      'Pending Vendor Shortlisting - Single Quotation',
       'Pending Vendor Shortlisting - IPC',
       'Pending Vendor Shortlisting - Multiple Quotation'
     ].freeze
@@ -230,7 +231,7 @@ module Requisitions
       when :item_details
         state.in?(ITEM_DETAIL_STATES)
       when :approval
-        state.in?(APPROVAL_STATES) &&
+        (state.in?(APPROVAL_STATES) || purchase_request.requester?(current_user)) &&
           purchase_request.approved_by.present? &&
           purchase_request.approved_on.present?
       when :review
@@ -325,7 +326,9 @@ module Requisitions
         purchase_request.current_state == 'Pending Price Entry - Multiple Quotation'
     end
 
-    def supplier_shortlisting_minimum
+    def supplier_shortlisting_minimum(purchase_request = @purchase_request)
+      return 1 if purchase_request.current_state == 'Pending Vendor Shortlisting - Single Quotation'
+
       PurchaseRequest.multiple_quotations_required
     end
 
