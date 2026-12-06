@@ -119,7 +119,7 @@ module Requisitions
         'bg-danger text-white'
       when 'purchase request recalled', 'draft', 'pending submission', 'pending delivery confirmation'
         'bg-warning text-dark'
-      when 'under review', 'pending review',
+      when 'under review', 'pending review', 'pending supervisor review',
         'pending sourcing quotation', 'pending vendor analysis - single quotation',
         'pending vendor shortlisting - ipc', 'pending price entry - ipc', 'pending vendor selection - ipc',
         'pending vendor shortlisting - multiple quotation', 'pending price entry - multiple quotation',

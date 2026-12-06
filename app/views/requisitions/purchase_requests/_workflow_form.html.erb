@@ -22,7 +22,7 @@
                         <label class="form-label fw-normal">Initiated By</label>
                         <%= form.text_field :initiated_by,
                                             value: form.object.initiated_by_full_name,
-                                            class: 'form-control border-2 border-secondary',
+                                            class: 'form-control ',
                                             required: true,
                                             readonly: true,
                                             disabled: true
@@ -35,7 +35,7 @@
                         <label class="form-label fw-normal">Date</label>
                         <%= form.date_field :initiated_on,
                                             value: form.object.initiated_on&.to_date,
-                                            class: 'form-control border-2 border-secondary',
+                                            class: 'form-control ',
                                             required: true,
                                             readonly: true,
                                             disabled: true
@@ -56,7 +56,7 @@
                         <label class="form-label fw-normal">Donor</label>
                         <%= donor_form.select(:donor_id, donors,
                                             { include_blank: 'Select Donor' },
-                                            { class: 'form-control form-select border-2 border-secondary', required: true, **core_opts }) %>
+                                            { class: 'form-control form-select ', required: true, **core_opts }) %>
                     </div>
                 </div>
             <% end %>
@@ -65,7 +65,7 @@
                 <div class="mb-3">
                     <label class="form-label fw-normal">Requisition Purpose</label>
                     <%= form.text_field :purpose,
-                                        class: 'form-control border-2 border-secondary',
+                                        class: 'form-control ',
                                         required: true,
                                         **core_opts %>
                 </div>
@@ -79,7 +79,7 @@
                         <label class="form-label fw-normal">Project</label>
                         <%= form.select(:project_id, requisition_projects, 
                                         { include_blank: 'Select Project' }, 
-                                        { class: 'form-control form-select border-2 border-secondary', required: true, **core_opts }) %>
+                                        { class: 'form-control form-select ', required: true, **core_opts }) %>
                     </div>
                 </div>
 
@@ -89,7 +89,7 @@
                             <label class="form-label fw-normal">Department</label>
                             <%= detail_form.select(:department_id, purchase_request_departments,
                                                    { include_blank: 'Select Department' },
-                                                   { class: 'form-control form-select border-2 border-secondary', required: true, **core_opts }) %>
+                                                   { class: 'form-control form-select ', required: true, **core_opts }) %>
                         </div>
                     </div>
                 <% end %>
@@ -101,9 +101,9 @@
     <%= render_section_if @purchase_request, :item_details do %>
         <div class="request-items-list mt-3" data-controller="item-wizard">
             <%= form.fields_for :requisition_items do |item_form| %>
-                <section class="card border-2 border-dark shadow-sm mb-3 purchase-request-item"
+                <section class="card border-dark shadow-sm mb-3 purchase-request-item"
                          data-item-wizard-target="item">
-                    <div class="card-header bg-light border-2 border-dark">
+                    <div class="card-header bg-light border-dark">
                         <h6 class="mb-0">Item <%= item_form.index.to_i + 1 %> of <%= @purchase_request.requisition_items.size %></h6>
                     </div>
                     <div class="card-body">
@@ -111,7 +111,7 @@
                             <div class="col-md-8">
                                 <div class="mb-3">
                                     <%= item_form.label :item_name, 'Item Name', class: 'form-label fw-normal' %>
-                                    <%= item_form.text_field :item_name, class: 'form-control border-2 border-secondary', required: true, **core_opts %>
+                                    <%= item_form.text_field :item_name, class: 'form-control ', required: true, **core_opts %>
                                 </div>
                             </div>
                             <div class="col-md-4">
@@ -120,7 +120,7 @@
                                     <%= item_form.number_field :quantity,
                                                                min: 1,
                                                                step: 1,
-                                                               class: 'form-control border-2 border-secondary',
+                                                               class: 'form-control ',
                                                                required: true,
                                                                **core_opts %>
                                 </div>
@@ -130,7 +130,7 @@
                         <div class="mb-3">
                             <%= item_form.label :item_description, 'Description', class: 'form-label fw-normal' %>
                             <%= item_form.text_area :item_description,
-                                                    class: 'form-control border-2 border-secondary',
+                                                    class: 'form-control ',
                                                     rows: 2,
                                                     required: true,
                                                     **core_opts %>
@@ -144,7 +144,7 @@
                             <% end %>
                         </div>
                     </div>
-                    <div class="card-footer bg-secondary bg-opacity-50 border-top border-2 border-dark d-flex justify-content-end gap-2">
+                    <div class="card-footer bg-secondary bg-opacity-50 border-top border-dark d-flex justify-content-end gap-2">
                         <button type="button"
                                 class="btn btn-primary text-white"
                                 data-item-wizard-target="previous"
@@ -177,7 +177,7 @@
                     <label class="form-label fw-normal">Approved By</label>
                     <%= form.text_field :approved_by, 
                                         value: form.object.approved_by_full_name, 
-                                        class: 'form-control border-2 border-secondary', 
+                                        class: 'form-control ', 
                                         required: true, 
                                         **core_opts %>
                 </div>
@@ -187,7 +187,7 @@
                     <label class="form-label fw-normal">Approved on</label>
                     <%= form.text_field :approved_on, 
                                         value: form.object.approved_on&.to_date&.strftime('%d-%b-%Y'), 
-                                        class: 'form-control border-2 border-secondary', 
+                                        class: 'form-control ', 
                                         required: true, 
                                         **core_opts %>
                 </div>
@@ -286,7 +286,7 @@
             <h6 class="mb-1">Vendor Analysis</h6>
             <p class="text-muted small mb-3">Enter a unit cost and select the charges that apply to each item.</p>
 
-            <div class="table-responsive border border-2 border-dark"
+            <div class="table-responsive border border-dark"
                  data-action="input->quotation-pricing#refresh change->quotation-pricing#refresh">
                     <%= render 'vendor_analysis_table', supplier: nil, vendor_analysis_charges: vendor_analysis_charges, sourcing_qoutations_opts: sourcing_qoutations_opts %>
             </div>
