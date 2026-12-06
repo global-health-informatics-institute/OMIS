@@ -222,7 +222,9 @@
                                supplier: supplier,
                                supplier_index: supplier_index,
                                heading: single_quotation ? 'Supplier' : "Supplier #{supplier_index + 1}",
-                               removable: !single_quotation %>
+                               removable: !single_quotation,
+                               column_class: single_quotation ? 'col-12' : 'col-md-6',
+                               two_column_fields: single_quotation %>
                 <% end %>
             </div>
             <% unless single_quotation %>
