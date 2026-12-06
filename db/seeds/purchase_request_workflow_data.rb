@@ -56,6 +56,10 @@ WORKFLOW_STATE = [
   # IPC and Multiple Quotation each run as Vendor Identification -> Vendor Pricing -> Vendor Selection,
   # Single Quotation stays one step since there is only one vendor and nothing to select between.
   {
+    state: 'Pending Vendor Shortlisting - Single Quotation',
+    description: 'State indicating that the requisition only requires a single vendor quotation, and finance is in the process of selecting the vendor' # rubocop:disable Layout/LineLength
+  },
+  {
     state: 'Pending Vendor Analysis - Single Quotation',
     description: 'State indicating that the requisition only requires a single vendor quotation, and finance is in the process of analyzing the quotation' # rubocop:disable Layout/LineLength
   },
@@ -189,7 +193,7 @@ WORKFLOW_STATE_TRANSITIONS = [
 
   {
     workflow_state_id: 'Pending Sourcing Quotation',
-    next_state: 'Pending Vendor Analysis - Single Quotation',
+    next_state: 'Pending Vendor Shortlisting - Single Quotation',
     action: 'Require Single Quotation',
     by_owner: false,
     by_supervisor: false
@@ -210,6 +214,23 @@ WORKFLOW_STATE_TRANSITIONS = [
   },
   {
     workflow_state_id: 'Pending Sourcing Quotation',
+    next_state: 'Purchase Request Declined',
+    action: 'Mark Sourcing as Failed',
+    by_owner: false,
+    by_supervisor: false
+  },
+
+  # Pending Vendor Shortlisting - Single Quotation
+  # by finance team
+  {
+    workflow_state_id: 'Pending Vendor Shortlisting - Single Quotation',
+    next_state: 'Pending Vendor Analysis - Single Quotation',
+    action: 'Save Vendor Details',
+    by_owner: false,
+    by_supervisor: false
+  },
+  {
+    workflow_state_id: 'Pending Vendor Shortlisting - Single Quotation',
     next_state: 'Purchase Request Declined',
     action: 'Mark Sourcing as Failed',
     by_owner: false,
@@ -483,6 +504,7 @@ FT_DESIGNATIONS = [
 
 FT_STATES = [
   'Pending Sourcing Quotation',
+  'Pending Vendor Shortlisting - Single Quotation',
   'Pending Vendor Analysis - Single Quotation',
   'Pending Vendor Shortlisting - Multiple Quotation',
   'Pending Price Entry - Multiple Quotation',
