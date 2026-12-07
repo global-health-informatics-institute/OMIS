@@ -43,7 +43,7 @@
                     </div>
                 </div>
         </div>
-        <div class="my-5"></div>
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render_section_if @purchase_request, :request_details do %>
@@ -94,8 +94,8 @@
                     </div>
                 <% end %>
         </div>
-        <hr>
-        <div class="my-5"></div>
+
+        <div class="my-4 py-1"></div>
     <% end %>
 
 
@@ -124,8 +124,8 @@
             </div>
         </div>
 
-        <hr>
-        <div class="my-5"></div>
+        
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <% if @focused_supplier_fulfillment.nil? || @purchase_request.current_state == 'Pending Delivery Confirmation' %>
@@ -192,8 +192,8 @@
                 </section>
             <% end %>
         </div>
-        <hr>
-        <div class="my-5"></div>
+        
+        <div class="my-4 py-1"></div>
     <% end %>
     <% end %>
 
@@ -234,8 +234,8 @@
                 <button type="button" class="btn btn-outline-primary mt-3" data-action="supplier-list#add">Add another supplier</button>
             <% end %>
         </section>
-        <hr>
-        <div class="my-5"></div>
+        
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render_section_if @purchase_request, :shortlisted_supplier_preview do %>
@@ -250,20 +250,20 @@
                            supplier_count: suppliers.size %>
             <% end %>
         </section>
-        <hr>
-        <div class="my-5"></div>
+        
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render_section_if @purchase_request, :supplier_selection do %>
         <% items = @purchase_request.requisition_items.includes(:requisition_item_quotations, requisition_item_charges: :charge) %>
         <% suppliers = @purchase_request.shortlisted_suppliers.to_a %>
-        <hr>
+        
         <%= render 'supplier_selection', items: items, suppliers: suppliers, supplier_selection_opts: supplier_selection_opts %>
         <% if @purchase_request.current_state.in?(Requisitions::PurchaseRequestsHelper::SUPPLIER_SELECTION_EDITABLE_STATES) %>
             <%= render 'vendor_selection_modal', purchase_request: @purchase_request %>
         <% end %>
-        <hr>
-        <div class="my-5"></div>
+        
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render_section_if @purchase_request, :supplier_price_entry do %>
@@ -277,14 +277,14 @@
                            sourcing_qoutations_opts: sourcing_qoutations_opts %>
             <% end %>
         </section>
-        <hr>
-        <div class="my-5"></div>
+        
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render_section_if @purchase_request, :lpo_supplier_preview do %>
         <% suppliers = @purchase_request.lpo_suppliers.includes(requisition_item_quotations: { requisition_item: { requisition_item_charges: :charge } }) %>
         <%= render 'lpo_supplier_preview', purchase_request: @purchase_request, suppliers: suppliers %>
-        <div class="my-5"></div>
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render_section_if @purchase_request, :supplier_fulfillments do %>
@@ -296,7 +296,7 @@
         <%= render 'supplier_fulfillments',
                    purchase_request: @purchase_request,
                    fulfillments: fulfillments.includes(supplier: { requisition_item_quotations: { requisition_item: { requisition_item_charges: :charge } } }) %>
-        <div class="my-5"></div>
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render_section_if @purchase_request, :sourcing_qoutations do %>
@@ -310,23 +310,23 @@
             </div>
             <div class="small mt-1" aria-live="polite" data-quotation-pricing-target="capMessage"></div>
         </section>
-        <hr>
-        <div class="my-5"></div>
+        
+        <div class="my-4 py-1"></div>
     <% end %>
 
 
     <%# lpo check %>
     <%= render_section_if @purchase_request, :lpo_check do %>
-        <hr>
+        
         <%= render 'supplier_lpo_acceptance',
                    purchase_request: @purchase_request,
                    suppliers: @purchase_request.selected_suppliers %>
-        <div class="my-5"></div>
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%# purchase request %>
     <%= render_section_if @purchase_request, :payment_request do %>
-        <div class="my-5"></div>
+        <div class="my-4 py-1"></div>
     <% end %>
 
 
@@ -374,7 +374,7 @@
                 </div>
             </div>
         <% end %>
-        <div class="my-5"></div>
+        <div class="my-4 py-1"></div>
     <% end %>
 
     <%= render 'workflow_step_card',
