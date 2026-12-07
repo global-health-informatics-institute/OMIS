@@ -16,7 +16,11 @@ class PurchaseRequestSaveQoutationService # rubocop:disable Style/Documentation
         )
         purchase_request.save!
         item_quotations.map { |quotation| quotation[:supplier] }.uniq.each(&:save!)
-        save_item_quotations!(item_quotations, update_item_values: !supplier_price_entry?(purchase_request))
+        save_item_quotations!(
+          item_quotations,
+          update_item_values: !supplier_price_entry?(purchase_request),
+          select_supplier: single_quotation?(purchase_request)
+        )
 
         transition = WorkflowStateTransition.find_by!(
           workflow_state_id: purchase_request.workflow_state_id,
@@ -55,23 +59,7 @@ class PurchaseRequestSaveQoutationService # rubocop:disable Style/Documentation
     end
 
     def quotation_suppliers(purchase_request)
-      return purchase_request.shortlisted_suppliers.to_a if supplier_price_entry?(purchase_request)
-
-      [build_supplier(purchase_request)]
-    end
-
-    def build_supplier(purchase_request)
-      detail = purchase_request.purchase_request_detail
-      supplier = Supplier.unscoped.find_or_initialize_by(
-        requisition_id: purchase_request.requisition_id,
-        email: detail.vendor_email.to_s.strip.downcase
-      )
-      supplier.assign_attributes(
-        name: purchase_request.vendor_name.to_s.strip,
-        mobile_number: detail.vendor_mobile_number.to_s.strip,
-        email: detail.vendor_email.to_s.strip.downcase
-      )
-      supplier
+      purchase_request.shortlisted_suppliers.to_a
     end
 
     def validate_supplier(supplier, purchase_request)
@@ -138,14 +126,14 @@ class PurchaseRequestSaveQoutationService # rubocop:disable Style/Documentation
       !ActiveModel::Type::Boolean.new.cast(value)
     end
 
-    def save_item_quotations!(item_quotations, update_item_values:)
+    def save_item_quotations!(item_quotations, update_item_values:, select_supplier:)
       item_quotations.each do |quotation|
         item = quotation[:item]
         item.update!(value: quotation[:total]) if update_item_values
         quotation_record = item.requisition_item_quotations.find_or_initialize_by(supplier: quotation[:supplier])
 
         if quotation[:available]
-          quotation_record.update!(unit_price: quotation[:unit_price])
+          quotation_record.update!(unit_price: quotation[:unit_price], selected: select_supplier)
         else
           quotation_record.delete if quotation_record.persisted?
         end
@@ -206,6 +194,10 @@ class PurchaseRequestSaveQoutationService # rubocop:disable Style/Documentation
                                            'Pending Price Entry - IPC',
                                            'Pending Price Entry - Multiple Quotation'
                                          ])
+    end
+
+    def single_quotation?(purchase_request)
+      purchase_request.current_state == 'Pending Vendor Analysis - Single Quotation'
     end
   end
 end

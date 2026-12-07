@@ -209,7 +209,8 @@ module Requisitions
       @skip_state_transition_notification = true
       load_possible_actions
 
-      flash.now[:alert] = 'Enter a supplier and a positive total cost for every item.'
+      flash.now[:alert] = e.record.errors.full_messages.presence&.join(' ') ||
+                          'Enter a supplier and a positive total cost for every item.'
       render :show, status: :unprocessable_entity
     end
 

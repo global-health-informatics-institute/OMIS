@@ -312,13 +312,13 @@ module Requisitions
     end
 
     def quotation_cap_threshold(purchase_request)
-      PurchaseRequest.multiple_quotations_threshold if
-        purchase_request.current_state.in?([
-                                             'Pending Vendor Analysis - Single Quotation',
-                                             'Pending Price Entry - Multiple Quotation'
-                                           ])
-
-      PurchaseRequest.ipc_threshold
+      case purchase_request.current_state
+      when 'Pending Vendor Analysis - Single Quotation',
+           'Pending Price Entry - Multiple Quotation'
+        PurchaseRequest.multiple_quotations_threshold
+      when 'Pending Price Entry - IPC'
+        PurchaseRequest.ipc_threshold
+      end
     end
 
     def quotation_cap_upper_threshold(purchase_request)
