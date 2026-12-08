@@ -385,11 +385,9 @@
         <div class="my-4 py-1"></div>
     <% end %>
 
-    <% unless @purchase_request.requester?(current_user) %>
       <%= render 'workflow_step_card',
                  purchase_request: @purchase_request,
                  supplier_fulfillment: @focused_supplier_fulfillment %>
-    <% end %>
 
   </div>
 <% end %>
