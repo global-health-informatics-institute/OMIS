@@ -59,6 +59,20 @@
                         formnovalidate: true,
                         class: 'btn btn-success',
                         data: { turbo_confirm: "Confirm delivery from #{supplier.name}?" } %>
+        <% if purchase_request.supplier_fulfillments.where.not(status: 'delivery_failed').one? %>
+          <%= button_tag 'Source Another Quote',
+                         type: :submit,
+                         formaction: source_replacement_quote_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                         formnovalidate: true,
+                         class: 'btn btn-warning',
+                         data: { turbo_confirm: "Mark delivery from #{supplier.name} as failed and source another quotation?" } %>
+          <%= button_tag 'Mark Quote as Failed',
+                         type: :submit,
+                         formaction: mark_supplier_quote_as_failed_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                         formnovalidate: true,
+                         class: 'btn btn-danger',
+                         data: { turbo_confirm: "Mark the quotation from #{supplier.name} as failed?" } %>
+        <% end %>
       <% elsif fulfillment.pending_item_acceptance? && purchase_request.requester?(current_user) %>
         <%= button_tag 'Accept Items',
                         type: :submit,

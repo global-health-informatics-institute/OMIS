@@ -415,7 +415,7 @@ WORKFLOW_STATE_TRANSITIONS = [
   },
   {
     workflow_state_id: 'Pending Delivery Confirmation',
-    next_state: 'Pending Sourcing Quotation',
+    next_state: 'Pending Vendor Shortlisting - Single Quotation',
     action: 'Choose Other Vendor',
     by_owner: false,
     by_supervisor: false

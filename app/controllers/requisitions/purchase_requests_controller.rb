@@ -24,6 +24,7 @@ module Requisitions
       choose_other_vendor: 'returned for another vendor selection',
       select_vendor: 'selected suppliers',
       confirm_delivery: 'confirmed as delivered',
+      source_replacement_quote: 'marked the supplier delivery as failed and requested another quotation',
       mark_delivery_as_failed: 'marked as delivery unsuccessful',
       accept_item: 'accepted',
       decline_item: 'declined',
@@ -307,6 +308,24 @@ module Requisitions
       )
       flash[:notice] = "Delivery from #{fulfillment.supplier.name} confirmed and awaiting requester acceptance"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
+    end
+
+    def source_replacement_quote
+      @purchase_request = PurchaseRequestSupplierFulfillmentService.source_replacement_quote(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id]
+      )
+      flash[:notice] = 'Supplier delivery marked as failed; source another quotation'
+      redirect_to requisitions_purchase_request_path(@purchase_request)
+    end
+
+    def mark_supplier_quote_as_failed
+      @purchase_request = PurchaseRequestSupplierFulfillmentService.mark_quote_as_failed(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id]
+      )
+      flash[:notice] = 'Supplier quotation marked as failed'
+      redirect_to requisitions_purchase_request_path(@purchase_request)
     end
 
     def accept_supplier_items

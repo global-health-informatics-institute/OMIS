@@ -249,7 +249,7 @@ module Requisitions
       when :lpo_supplier_preview
         state.in?(LPO_SUPPLIER_PREVIEW_STATES) && purchase_request.lpo_suppliers.exists?
       when :supplier_fulfillments
-        purchase_request.supplier_fulfillments.exists?
+        purchase_request.supplier_fulfillments.where.not(status: 'delivery_failed').exists?
       when :tax_rates
         state.in?(TAX_RATE_STATES) && current_user&.employee_id != purchase_request.initiated_by
       when :action_items

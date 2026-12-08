@@ -30,6 +30,56 @@ class PurchaseRequestSupplierFulfillmentService # rubocop:disable Style/Document
       fulfillment
     end
 
+    def source_replacement_quote(purchase_request_id:, fulfillment_id:)
+      purchase_request = PurchaseRequest.find(purchase_request_id)
+      fulfillment = find_fulfillment!(purchase_request_id, fulfillment_id)
+
+      unless single_supplier_replacement?(purchase_request, fulfillment)
+        purchase_request.errors.add(:base, 'A replacement quote can only be sourced for the active single supplier')
+        raise ActiveRecord::RecordInvalid, purchase_request
+      end
+
+      invalid_transition!(fulfillment, 'source a replacement quote') unless fulfillment.pending_delivery_confirmation?
+
+      transition = WorkflowStateTransition.find_by!(
+        workflow_state_id: purchase_request.workflow_state_id,
+        action: 'Choose Other Vendor'
+      )
+
+      ActiveRecord::Base.transaction do
+        fulfillment.update!(status: 'delivery_failed')
+        fulfillment.supplier.update!(voided: true)
+        fulfillment.supplier.requisition_item_quotations.update_all(selected: false) # rubocop:disable Rails/SkipsModelValidations
+        purchase_request.update!(workflow_state_id: transition.next_state)
+      end
+
+      purchase_request
+    end
+
+    def mark_quote_as_failed(purchase_request_id:, fulfillment_id:)
+      purchase_request = PurchaseRequest.find(purchase_request_id)
+      fulfillment = find_fulfillment!(purchase_request_id, fulfillment_id)
+
+      unless single_supplier_replacement?(purchase_request, fulfillment)
+        purchase_request.errors.add(:base, 'The quotation can only be marked as failed for the active single supplier')
+        raise ActiveRecord::RecordInvalid, purchase_request
+      end
+
+      invalid_transition!(fulfillment, 'mark the quotation as failed') unless fulfillment.pending_delivery_confirmation?
+
+      transition = WorkflowStateTransition.find_by!(
+        workflow_state_id: purchase_request.workflow_state_id,
+        action: 'Mark Delivery as Failed'
+      )
+
+      ActiveRecord::Base.transaction do
+        fulfillment.update!(status: 'delivery_failed')
+        purchase_request.update!(workflow_state_id: transition.next_state)
+      end
+
+      purchase_request
+    end
+
     def prepare_payment_request(purchase_request_id:, fulfillment_id:, prepared_by:)
       fulfillment = find_fulfillment!(purchase_request_id, fulfillment_id)
       advance!(fulfillment, 'pending_payment_request',
@@ -81,6 +131,12 @@ class PurchaseRequestSupplierFulfillmentService # rubocop:disable Style/Document
         fulfillment.payment_ready_on = Time.current if payment_ready
         fulfillment.save!
       end
+    end
+
+    def single_supplier_replacement?(purchase_request, fulfillment)
+      purchase_request.current_state == 'Pending Delivery Confirmation' &&
+        purchase_request.shortlisted_suppliers.one? &&
+        purchase_request.shortlisted_suppliers.exists?(id: fulfillment.supplier_id)
     end
 
     def advance!(fulfillment, expected_status, attributes)

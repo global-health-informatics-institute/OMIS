@@ -96,6 +96,8 @@ Rails.application.routes.draw do
         patch 'confirm_delivery'
         patch 'mark_delivery_as_failed'
         patch 'confirm_supplier_delivery'
+        patch 'source_replacement_quote'
+        patch 'mark_supplier_quote_as_failed'
         patch 'accept_supplier_items'
         patch 'decline_supplier_items'
         patch 'prepare_supplier_payment_request'
