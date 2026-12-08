@@ -8,7 +8,8 @@ module Requisitions
       'Purchase Request Declined',
       'Purchase Request Recalled',
       'Pending Item Acceptance',
-      'Purchase Request Complete'
+      'Purchase Request Complete',
+      'Pending Sourcing Quotation'
     ].freeze
 
     APPROVAL_STATES = [
@@ -39,7 +40,7 @@ module Requisitions
     SOURCING_QOUTATION_STATES = [
       'Pending Vendor Analysis - Single Quotation',
       'Item Delivery Failed',
-      'Pending Payment Request',
+      # 'Pending Payment Request',
       'Pending Payment Request Review - Finance Team',
       'Pending Payment Request Review (Payment Voucher) - ED',
       'Purchase Request Complete',
