@@ -361,6 +361,13 @@ WORKFLOW_STATE_TRANSITIONS = [
     by_owner: false,
     by_supervisor: false
   },
+  {
+    workflow_state_id: 'Pending LPO Check',
+    next_state: 'Purchase Request Declined',
+    action: 'Mark Sourcing as Failed',
+    by_owner: false,
+    by_supervisor: false
+  },
 
   # on Pending LPO Request Submission
   # by finance team (review -> finance lead -> download LPO)
@@ -368,6 +375,13 @@ WORKFLOW_STATE_TRANSITIONS = [
     workflow_state_id: 'Pending LPO Request Submission',
     next_state: 'Pending LPO Review - Finance Team',
     action: 'Prepare LPO Request',
+    by_owner: false,
+    by_supervisor: false
+  },
+  {
+    workflow_state_id: 'Pending LPO Request Submission',
+    next_state: 'Purchase Request Declined',
+    action: 'Mark Sourcing as Failed',
     by_owner: false,
     by_supervisor: false
   },
@@ -382,8 +396,8 @@ WORKFLOW_STATE_TRANSITIONS = [
   },
   {
     workflow_state_id: 'Pending LPO Review - Finance Team',
-    next_state: 'Pending Sourcing Quotation',
-    action: 'Choose Other Vendor',
+    next_state: 'Pending Vendor Analysis - Single Quotation',
+    action: 'Decline LPO Request',
     by_owner: false,
     by_supervisor: false
   },

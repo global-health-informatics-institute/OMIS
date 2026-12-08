@@ -80,6 +80,7 @@ module Requisitions
     ).freeze
 
     LPO_SUPPLIER_PREVIEW_STATES = [
+      'Pending LPO Check',
       'Pending LPO Request Submission',
       'Pending LPO Review - Finance Team',
       'Pending LPO Review - ED'
@@ -242,15 +243,17 @@ module Requisitions
       when :supplier_shortlisting
         state.in?(SUPPLIER_SHORTLISTING_STATES) && current_user&.employee_id != purchase_request.initiated_by
       when :shortlisted_supplier_preview
-        state.in?(SUPPLIER_PREVIEW_STATES) && purchase_request.shortlisted_suppliers.exists?
+        state.in?(SUPPLIER_PREVIEW_STATES) && purchase_request.shortlisted_suppliers.exists? && !purchase_request.requester?(current_user)
       when :supplier_price_entry
-        state.in?(SUPPLIER_PRICE_ENTRY_STATES) && purchase_request.shortlisted_suppliers.exists?
+        state.in?(SUPPLIER_PRICE_ENTRY_STATES) && purchase_request.shortlisted_suppliers.exists? && !purchase_request.requester?(current_user)
       when :supplier_selection
-        state.in?(SUPPLIER_SELECTION_STATES) && purchase_request.shortlisted_suppliers.exists?
+        state.in?(SUPPLIER_SELECTION_STATES) && purchase_request.shortlisted_suppliers.exists? && !purchase_request.requester?(current_user)
       when :lpo_supplier_preview
-        state.in?(LPO_SUPPLIER_PREVIEW_STATES) && purchase_request.lpo_suppliers.exists?
+        state.in?(LPO_SUPPLIER_PREVIEW_STATES) &&
+          lpo_preview_suppliers(purchase_request).exists? && !purchase_request.requester?(current_user)
       when :supplier_fulfillments
-        purchase_request.supplier_fulfillments.where.not(status: 'delivery_failed').exists?
+        fulfillments = purchase_request.supplier_fulfillments.where.not(status: 'delivery_failed')
+        fulfillments.exists? && (!purchase_request.requester?(current_user) || fulfillments.where(status: 'pending_item_acceptance').exists?)
       when :tax_rates
         state.in?(TAX_RATE_STATES) && current_user&.employee_id != purchase_request.initiated_by
       when :action_items
@@ -265,6 +268,12 @@ module Requisitions
     # Block helper for clean ERB syntax
     def render_section_if(purchase_request, section, &block)
       capture(&block) if show_section?(purchase_request, section)
+    end
+
+    def lpo_preview_suppliers(purchase_request)
+      return purchase_request.selected_suppliers if purchase_request.current_state == 'Pending LPO Check'
+
+      purchase_request.lpo_suppliers
     end
 
     def action_route_verb(action)

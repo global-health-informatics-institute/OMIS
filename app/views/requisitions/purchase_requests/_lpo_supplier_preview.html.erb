@@ -15,6 +15,9 @@
       <tbody>
         <% suppliers.each do |supplier| %>
           <% quotations = supplier.requisition_item_quotations.selected.to_a %>
+          <% item_charges = quotations.flat_map { |quotation| quotation.requisition_item.requisition_item_charges.to_a }
+                                       .uniq { |charge_record| [charge_record.charge_id, charge_record.charge_value] } %>
+          <% supplier_charges = supplier.requisition_supplier_charges.select { |charge_record| charge_record.charge.applies_to_supplier? } %>
           <% quotations.each_with_index do |quotation, quotation_index| %>
             <% item = quotation.requisition_item %>
             <tr>
@@ -24,6 +27,25 @@
               <td class="border-2"><%= item.item_name %></td>
               <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
               <td class="border-2"><%= number_with_precision(supplier_quotation_total(item, quotation), precision: 2, delimiter: ',') %></td>
+            </tr>
+          <% end %>
+          <% (item_charges + supplier_charges).each do |charge_record| %>
+            <tr class="table-light">
+              <td colspan="3" class="border-0 text-end pe-4"><strong><%= charge_display_label(charge_record.charge) %></strong></td>
+              <td class="border-0 text-end"><%= charge_snapshot_value(charge_record) %></td>
+            </tr>
+          <% end %>
+          <% if purchase_request.current_state == 'Pending LPO Review - Finance Team' &&
+                purchase_request.shortlisted_suppliers.many? && purchase_request.actor?(current_user) %>
+            <tr>
+              <td colspan="4" class="border-0 text-end">
+                <%= button_tag 'Decline LPO Request',
+                               type: :submit,
+                               formaction: decline_lpo_request_requisitions_purchase_request_path(purchase_request, supplier_id: supplier.id),
+                               formnovalidate: true,
+                               class: 'btn btn-danger btn-sm',
+                               data: { turbo_confirm: "Decline the LPO request for #{supplier.name}?" } %>
+              </td>
             </tr>
           <% end %>
         <% end %>

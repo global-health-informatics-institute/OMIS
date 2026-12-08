@@ -128,7 +128,12 @@
         <div class="my-4 py-1"></div>
     <% end %>
 
-    <% if @focused_supplier_fulfillment.nil? || @purchase_request.current_state == 'Pending Delivery Confirmation' %>
+    <% if @focused_supplier_fulfillment.nil? ||
+          @purchase_request.requester?(current_user) ||
+          @focused_supplier_fulfillment.pending_delivery_confirmation? ||
+          @focused_supplier_fulfillment.pending_payment_request? ||
+          @focused_supplier_fulfillment.pending_payment_request_review_finance? ||
+          @focused_supplier_fulfillment.pending_payment_request_review_ed? %>
     <%= render_section_if @purchase_request, :item_details do %>
         <div class="request-items-list mt-3" data-controller="item-wizard">
             <%= form.fields_for :requisition_items do |item_form| %>
@@ -282,7 +287,10 @@
     <% end %>
 
     <%= render_section_if @purchase_request, :lpo_supplier_preview do %>
-        <% suppliers = @purchase_request.lpo_suppliers.includes(requisition_item_quotations: { requisition_item: { requisition_item_charges: :charge } }) %>
+        <% suppliers = lpo_preview_suppliers(@purchase_request).includes(
+             requisition_item_quotations: { requisition_item: { requisition_item_charges: :charge } },
+             requisition_supplier_charges: :charge
+           ) %>
         <%= render 'lpo_supplier_preview', purchase_request: @purchase_request, suppliers: suppliers %>
         <div class="my-4 py-1"></div>
     <% end %>
@@ -336,7 +344,7 @@
             <div class="row p-3">
                 <div class="col gap-2 d-flex">
                     <% child_fulfillment_actions = ['Choose Other Vendor', 'Confirm Delivery', 'Mark Delivery as Failed', 'Accept Item', 'Decline Item', 'Prepare Payment Request', 'Approve Payment Request', 'Terminate Payment Request'] %>
-                    <% @possible_actions.reject { |action| (@purchase_request.current_state == 'Pending LPO Check' && action == 'Forward to Payment Request') || (@purchase_request.supplier_fulfillments.exists? && action.in?(child_fulfillment_actions)) }.each do |action| %>
+                    <% @possible_actions.reject { |action| (@purchase_request.current_state == 'Pending LPO Check' && action == 'Forward to Payment Request') || (@purchase_request.current_state == 'Pending LPO Review - Finance Team' && action == 'Decline LPO Request' && @purchase_request.shortlisted_suppliers.many?) || (@purchase_request.supplier_fulfillments.exists? && action.in?(child_fulfillment_actions)) }.each do |action| %>
                         <% action_label = purchase_request_action_label(action) %>
                         <% if action == 'Require IPC Review' %>
                             <%= link_to action_label,
@@ -377,9 +385,11 @@
         <div class="my-4 py-1"></div>
     <% end %>
 
-    <%= render 'workflow_step_card',
-               purchase_request: @purchase_request,
-               supplier_fulfillment: @focused_supplier_fulfillment %>
+    <% unless @purchase_request.requester?(current_user) %>
+      <%= render 'workflow_step_card',
+                 purchase_request: @purchase_request,
+                 supplier_fulfillment: @focused_supplier_fulfillment %>
+    <% end %>
 
   </div>
 <% end %>
