@@ -9,6 +9,9 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
   SIGNOFF_GAP = 300
   SIGNATURE_GAP = 30 # space left above the signature line for signing
   SIGNOFF_FONT_SIZE = 10
+  SIGNATURE_FONT_FAMILY = 'Signature'
+  SIGNATURE_FONT_FILE = 'app/assets/fonts/MrsSaintDelafield-Regular.ttf'
+  SIGNATURE_FONT_SIZE = 24
   STAMP_Y = 160
   STAMP_WIDTH = 180
 
@@ -48,11 +51,7 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
         _add_info_table(pdf:, rows: info_rows)
         _add_items_table(pdf:, items: data[:items], summary_rows: data[:summary_rows], text:)
 
-        if signed
-          _add_signoff_section(pdf:, signoffs: data[:signoffs], text:)
-        else
-          _add_unsigned_signoff_section(pdf:, signoffs: data[:signoffs], text:)
-        end
+        _add_signoff_section(pdf:, signoffs: data[:signoffs], text:, signed:)
 
         _add_footer(pdf:)
         _add_stamp(pdf:, y: STAMP_Y, width: STAMP_WIDTH) if signed
@@ -122,51 +121,60 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
       ]
     end
 
-    def _add_signoff_section(pdf:, signoffs:, text:) # rubocop:disable Metrics/MethodLength
+    # Each person gets a name/date line and a signature line, the same layout signed or not:
+    #   Requested By:  Name              Date Requested: 10 December 2026   (a blank line to fill in when unsigned)
+    #   Signature: Name                                                     (the name in a signature font when signed)
+    def _add_signoff_section(pdf:, signoffs:, text:, signed:) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
       pdf.move_down 20
-      signoffs.each do |label, name, date_label, date|
-        pdf.font_size(SIGNOFF_FONT_SIZE) do
-          _write_line(
-            pdf:,
-            previous_text: "#{label}: #{NBSP}#{name || text[:unavailable_value]}",
-            next_text: "#{date_label}: #{NBSP}#{_fmt_date(date, text:)}",
-            move_down: 15, target_width: SIGNOFF_GAP
-          )
-        end
-      end
-    end
+      pdf.font_families.update(SIGNATURE_FONT_FAMILY => { normal: SIGNATURE_FONT_FILE }) if signed
 
-    # Names stay; each person gets a blank date line and a signature line to fill in by hand.
-    #   Requested By:  Name              Date Requested: ____________
-    #   Signature: ______________
-    def _add_unsigned_signoff_section(pdf:, signoffs:, text:) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-      pdf.move_down 20
-      signoffs.each do |label, name, date_label, _date|
+      signoffs.each do |label, name, date_label, date|
         ensure_space(pdf:, required_height: 52) # keep each full name/signature/date block above the footer zone
 
         pdf.font_size(SIGNOFF_FONT_SIZE) do
           name_baseline = pdf.cursor - pdf.font.ascender
           pdf.draw_text "#{label}: #{NBSP}#{name || text[:unavailable_value]}", at: [0, name_baseline]
-          _blank_field(pdf:, label: "#{date_label}:", x: SIGNOFF_GAP, baseline: name_baseline,
-                       line_end: pdf.bounds.width)
+          _add_date_field(pdf:, label: date_label, date:, baseline: name_baseline, text:, signed:)
 
           signature_baseline = name_baseline - SIGNATURE_GAP
-          _blank_field(pdf:, label: "#{text[:signature_label]}:", x: 0, baseline: signature_baseline,
-                       line_end: SIGNOFF_GAP - 40)
+          line_start = _blank_field(pdf:, label: "#{text[:signature_label]}:", x: 0, baseline: signature_baseline,
+                                    line_end: SIGNOFF_GAP - 40)
+          _draw_signature(pdf:, name:, x: line_start, baseline: signature_baseline) if signed && name
 
           pdf.move_cursor_to signature_baseline - 22
         end
       end
     end
 
-    # A label followed by a ruled line to write on.
+    def _add_date_field(pdf:, label:, date:, baseline:, text:, signed:) # rubocop:disable Metrics/ParameterLists
+      if signed
+        pdf.draw_text "#{label}: #{NBSP}#{_fmt_date(date, text:)}", at: [SIGNOFF_GAP, baseline]
+      else
+        _blank_field(pdf:, label: "#{label}:", x: SIGNOFF_GAP, baseline:, line_end: pdf.bounds.width)
+      end
+    end
+
+    # The name in a script font, sitting on the signature line. Shrinks if the name is too long for the line.
+    def _draw_signature(pdf:, name:, x:, baseline:) # rubocop:disable Naming/MethodParameterName
+      max_width = SIGNOFF_GAP - 40 - x - 8
+      pdf.font(SIGNATURE_FONT_FAMILY) do
+        size = SIGNATURE_FONT_SIZE
+        text_width = pdf.width_of(name, size:)
+        size = (size * max_width / text_width).floor if text_width > max_width
+        pdf.draw_text name, at: [x + 4, baseline + 1], size:
+      end
+    end
+
+    # A label followed by a ruled line to write on. Returns where the line starts.
     def _blank_field(pdf:, label:, x:, baseline:, line_end:) # rubocop:disable Naming/MethodParameterName
       pdf.draw_text label, at: [x, baseline]
+      line_start = x + pdf.width_of(label) + 6
       pdf.mask(:line_width, :stroke_color) do
         pdf.line_width = 0.75
         pdf.stroke_color '000000'
-        pdf.stroke_horizontal_line(x + pdf.width_of(label) + 6, line_end, at: baseline - 2)
+        pdf.stroke_horizontal_line(line_start, line_end, at: baseline - 2)
       end
+      line_start
     end
 
     def _fmt_date(date, text:)
