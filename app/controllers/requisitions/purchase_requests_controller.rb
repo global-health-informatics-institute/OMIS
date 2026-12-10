@@ -205,8 +205,10 @@ module Requisitions
       flash[:notice] = 'Quotation saved successfully'
       redirect_to controller: 'requisitions/purchase_requests', action: 'show', id: @purchase_request.requisition_id
     rescue ActiveRecord::RecordInvalid => e
-      # If they tried to resubmit but left a required field blank
-      @purchase_request = e.record
+      @purchase_request = e.record.is_a?(PurchaseRequest) ? e.record : PurchaseRequest.find(params[:id])
+      unless e.record.equal?(@purchase_request)
+        e.record.errors.full_messages.each { |message| @purchase_request.errors.add(:base, message) }
+      end
       @skip_state_transition_notification = true
       load_possible_actions
 

@@ -129,7 +129,7 @@ class PurchaseRequestSaveQoutationService # rubocop:disable Style/Documentation
     def save_item_quotations!(item_quotations, update_item_values:, select_supplier:)
       item_quotations.each do |quotation|
         item = quotation[:item]
-        item.update!(value: quotation[:total]) if update_item_values
+        item.update!(value: quotation[:total]) if update_item_values && quotation[:available]
         quotation_record = item.requisition_item_quotations.find_or_initialize_by(supplier: quotation[:supplier])
 
         if quotation[:available]
