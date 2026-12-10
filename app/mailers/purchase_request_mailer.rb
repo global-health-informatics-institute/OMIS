@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'base64'
+
 class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Documentation
   def requester_state_update(purchase_request, requester, recipient_email, action_description)
     @purchase_request = purchase_request
@@ -14,7 +16,7 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
     )
   end
 
-  def review_required( # rubocop:disable Metrics/ParameterLists,Metrics/MethodLength
+  def review_required( # rubocop:disable Metrics/ParameterLists,Metrics/MethodLength,Metrics/AbcSize,Metrics/CyclomaticComplexity
     purchase_request,
     requester, actor,
     recipient_email,
@@ -38,7 +40,7 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
     )
   end
 
-  def lpo_documents(purchase_request, recipient_email, cc_emails, documents) # rubocop:disable Metrics/AbcSize
+  def lpo_documents(purchase_request, recipient_email, cc_emails, documents) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength
     @purchase_request = purchase_request
     @requester_name = purchase_request.initiator&.person&.full_name || 'the requester'
     @recipient_name = purchase_request.purchase_request_detail.lpo_ed_approver&.person&.full_name || 'Executive Director'
@@ -80,6 +82,21 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
       to: recipient_email,
       cc: cc_emails,
       subject: "Payment voucher documents: #{purchase_request.purpose} — #{supplier_fulfillment.supplier.name}"
+    )
+  end
+
+  def purchase_request_documents(purchase_request, cc_emails, signed_pdf:, unsigned_pdf:)
+    @purchase_request = purchase_request
+    @requester_name = purchase_request.initiator&.person&.full_name || 'the requester'
+
+    attachment_prefix = "purchase_request_#{purchase_request.requisition_id}"
+    attachments["signed_#{attachment_prefix}.pdf"] = Base64.strict_decode64(signed_pdf)
+    attachments["unsigned_#{attachment_prefix}.pdf"] = Base64.strict_decode64(unsigned_pdf)
+
+    mail(
+      to: [],
+      cc: cc_emails,
+      subject: "Approved purchase request documents: #{purchase_request.purpose}"
     )
   end
 end

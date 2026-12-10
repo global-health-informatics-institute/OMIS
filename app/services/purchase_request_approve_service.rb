@@ -24,7 +24,7 @@ class PurchaseRequestApproveService # rubocop:disable Style/Documentation
         )
       end
 
-      # TODO: implement mailer notifier for approved
+      PurchaseRequestSendRequestDocumentsService.call(purchase_request)
       purchase_request
     end
   end

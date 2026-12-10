@@ -12,11 +12,12 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
   STAMP_Y = 160
   STAMP_WIDTH = 180
 
-  # Item No, Description, Budget Line, Unit Price, Total. Adds up to the page width (595 - 2 * 40 margin = 515).
-  ITEM_COLUMN_WIDTHS = [38, 195, 142, 70, 70].freeze
+  # Item No, Item, Description, Budget Line, Unit Price, Total. Adds up to the page width (595 - 2 * 40 margin = 515).
+  ITEM_COLUMN_WIDTHS = [34, 115, 165, 70, 65, 66].freeze
 
-  # These charges are listed first, in this order, under the items. Any other charge follows alphabetically.
-  CHARGE_ORDER = %w[levy.rate vat.rate].freeze
+  # Taxes listed under the items, in this order. Each one is a global property, so the rate is the same for every
+  # item and the rows do not depend on the items at all.
+  TAX_CHARGES = %w[levy.rate vat.rate].freeze
 
   class << self
     def generate_signed_purchase_request(purchase_request:, token:, output_path:)
@@ -75,7 +76,7 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
       pdf.move_down 15
     end
 
-    # The items, then one row per charge (levy, VAT, ...) and the total, all in the same table.
+    # The items, then one row per tax (levy, VAT) and the total, all in the same table.
     # Unit price and totals are left blank for now.
     def _add_items_table(pdf:, items:, summary_rows:, text:)
       pdf.move_down 20
@@ -86,21 +87,21 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
                                                               cell_style: { size: 9 }) do
         row(0).font_style = :bold
         row(0).background_color = 'EEEEEE'
-        columns(3..4).align = :right
+        columns(4..5).align = :right
       end
       pdf.move_down 30
     end
 
     def _items_table_data(items, summary_rows, text)
       item_rows = items.map do |item|
-        [item[:number].to_s, item[:description].to_s, item[:budget_line].to_s, '', '']
+        [item[:number].to_s, item[:name].to_s, item[:description].to_s, item[:budget_line].to_s, '', '']
       end
 
       [text[:item_headers]] + item_rows + _summary_table_rows(summary_rows, text)
     end
 
     # The label spans every column except the last so it sits right-aligned next to the (blank) amount.
-    # The summary rows (charges and total) have no borders, so they read as a block under the items grid.
+    # The summary rows (taxes and total) have no borders, so they read as a block under the items grid.
     #   Levy (1%)
     #   VAT (17.5%)
     #   Total
@@ -177,18 +178,12 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
       text = {
         title: 'Purchase Request',
         token_label: 'OMIS generated token',
-        item_headers: ['Item No', 'Description', 'Budget Line', 'Unit Price', 'Total (MWK)'],
+        item_headers: ['Item No', 'Item', 'Description', 'Budget Line', 'Unit Price', 'Total (MWK)'],
         total_label: 'Total',
-        charge_labels: {
-          'levy.rate' => 'Levy',
-          'vat.rate' => 'VAT',
-          'dmvic.fee' => 'DMVIC Fee',
-          'stamp.duty.fee' => 'Stamp Duty'
-        },
+        charge_labels: { 'levy.rate' => 'Levy', 'vat.rate' => 'VAT' },
         signature_label: 'Signature',
         unavailable_value: '--'
       }
-      items = request_items(purchase_request)
 
       {
         text:,
@@ -200,8 +195,8 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
           ['Donor', donor_name(purchase_request)],
           ['Project', project_name(purchase_request)]
         ],
-        items:,
-        summary_rows: charge_summary_rows(items, text:),
+        items: request_items(purchase_request),
+        summary_rows: tax_summary_rows(text:),
         signoffs: [
           ['Requested By', employee_name(purchase_request.initiator), 'Date Requested', purchase_request.initiated_on],
           ['Approved By', employee_name(purchase_request.approver), 'Date Approved', purchase_request.approved_on]
@@ -209,35 +204,27 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
       }
     end
 
-    def request_items(purchase_request) # rubocop:disable Metrics/MethodLength
-      items = purchase_request.requisition_items.includes(requisition_item_charges: :charge)
-
-      items.map.with_index(1) do |item, number|
+    def request_items(purchase_request)
+      purchase_request.requisition_items.map.with_index(1) do |item, number|
         {
           number:,
-          description: item.item_description.presence || item.item_name,
-          budget_line: budget_line_name(item),
-          charges: item.requisition_item_charges.map { |item_charge| charge_line(item_charge) }
+          name: item.item_name,
+          description: item.item_description,
+          budget_line: budget_line_name(item)
         }
       end
     end
 
-    # rate is only set for percentage charges, so a fee never gets a "(x%)" in its label
-    def charge_line(item_charge)
-      { name: item_charge.charge.name, rate: item_charge.charge.rate? ? item_charge.charge_value : nil }
-    end
-
-    # One label per charge across all items, e.g. "Levy (1%)", "VAT (17.5%)".
-    # Items that carry the charge with a different rate get their own row.
-    def charge_summary_rows(items, text:)
-      lines = items.flat_map { |item| item[:charges] }.uniq
-
-      lines.sort_by { |line| [CHARGE_ORDER.index(line[:name]) || CHARGE_ORDER.size, line[:name], line[:rate].to_d] }
-           .map { |line| charge_label(name: line[:name], rate: line[:rate], text:) }
+    # One row per tax, e.g. "Levy (1%)", "VAT (17.5%)". The rates come from the global properties.
+    def tax_summary_rows(text:)
+      TAX_CHARGES.map do |name|
+        rate = GlobalProperty.find_by(property: name)&.property_value&.to_d
+        charge_label(name:, rate:, text:)
+      end
     end
 
     def charge_label(name:, rate:, text:)
-      label = text[:charge_labels].fetch(name) { name.to_s.humanize }
+      label = text[:charge_labels].fetch(name)
       rate ? "#{label} (#{percent(rate)}%)" : label
     end
 
