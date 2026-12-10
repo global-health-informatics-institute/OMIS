@@ -23,21 +23,20 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
   TAX_CHARGES = %w[levy.rate vat.rate].freeze
 
   class << self
-    def generate_signed_purchase_request(purchase_request:, token:, output_path:)
-      _build_purchase_request(purchase_request:, token:, output_path:, signed: true)
+    def generate_signed_purchase_request(purchase_request:, document_number:, output_path:)
+      _build_purchase_request(purchase_request:, document_number:, output_path:, signed: true)
     end
 
-    # Same document without the token and stamp, with signature lines and blank date lines to fill in by hand.
-    def generate_unsigned_purchase_request(purchase_request:, output_path:)
-      _build_purchase_request(purchase_request:, output_path:, signed: false)
+    # Same document without the stamp, with signature lines and blank date lines to fill in by hand.
+    def generate_unsigned_purchase_request(purchase_request:, document_number:, output_path:)
+      _build_purchase_request(purchase_request:, document_number:, output_path:, signed: false)
     end
 
     private
 
-    def _build_purchase_request(purchase_request:, output_path:, signed:, token: nil) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-      data = _purchase_request_data(purchase_request, token:)
+    def _build_purchase_request(purchase_request:, document_number:, output_path:, signed:) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+      data = _purchase_request_data(purchase_request, document_number:)
       text = data[:text]
-      info_rows = signed ? data[:info] : data[:info].reject { |label, _value| label == text[:token_label] }
 
       Prawn::Document.generate(output_path, page_size: 'A4', page_layout: :portrait,
                                             left_margin: 40, right_margin: 40) do |pdf|
@@ -48,7 +47,7 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
         pdf.text text[:title], size: 18, style: :bold, align: :center, kerning: false
         pdf.move_down 20
 
-        _add_info_table(pdf:, rows: info_rows)
+        _add_info_table(pdf:, rows: data[:info])
         _add_items_table(pdf:, items: data[:items], summary_rows: data[:summary_rows], text:)
 
         _add_signoff_section(pdf:, signoffs: data[:signoffs], text:, signed:)
@@ -181,11 +180,10 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
       date&.strftime('%d %B %Y') || text[:unavailable_value]
     end
 
-    def _purchase_request_data(purchase_request, token:) # rubocop:disable Metrics/MethodLength
+    def _purchase_request_data(purchase_request, document_number:) # rubocop:disable Metrics/MethodLength
       detail = purchase_request.purchase_request_detail
       text = {
         title: 'Purchase Request',
-        token_label: 'OMIS generated token',
         item_headers: ['Item No', 'Item', 'Description', 'Budget Line', 'Unit Price', 'Total (MWK)'],
         total_label: 'Total',
         charge_labels: { 'levy.rate' => 'Levy', 'vat.rate' => 'VAT' },
@@ -196,8 +194,7 @@ class PurchaseRequestGenerateRequestFileService # rubocop:disable Metrics/ClassL
       {
         text:,
         info: [
-          ['Purchase Request No', purchase_request.requisition_id.to_s],
-          [text[:token_label], token],
+          ['Purchase Request No', document_number],
           ['Department', detail.department&.department_name],
           ['Purpose of Purchase', purchase_request.purpose],
           ['Donor', donor_name(purchase_request)],

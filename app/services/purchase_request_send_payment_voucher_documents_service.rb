@@ -26,18 +26,21 @@ class PurchaseRequestSendPaymentVoucherDocumentsService # rubocop:disable Style/
     Dir.mktmpdir("payment-voucher-#{purchase_request.requisition_id}-supplier-#{supplier_fulfillment.supplier_id}-") do |directory|
       signed_payment_voucher_path = File.join(directory, 'signed_payment_voucher.pdf')
       unsigned_payment_voucher_path = File.join(directory, 'unsigned_payment_voucher.pdf')
-      token = SecureRandom.alphanumeric
-      TokenLog.create!(token: token)
+      document_number = PurchaseRequestDocumentNumberService.call(
+        purchase_request:,
+        document_type: 'payment_voucher'
+      )
 
       PurchaseRequestGeneratePaymentVoucherFileService.generate_signed_payment_voucher(
         purchase_request:,
         supplier_fulfillment:,
-        token:,
+        document_number:,
         output_path: signed_payment_voucher_path
       )
       PurchaseRequestGeneratePaymentVoucherFileService.generate_unsigned_payment_voucher(
         purchase_request:,
         supplier_fulfillment:,
+        document_number:,
         output_path: unsigned_payment_voucher_path
       )
 

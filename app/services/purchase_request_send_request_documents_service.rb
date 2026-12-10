@@ -21,16 +21,19 @@ class PurchaseRequestSendRequestDocumentsService
     Dir.mktmpdir("purchase-request-#{purchase_request.requisition_id}-") do |directory|
       signed_path = File.join(directory, 'signed_purchase_request.pdf')
       unsigned_path = File.join(directory, 'unsigned_purchase_request.pdf')
-      token = SecureRandom.alphanumeric
-      TokenLog.create!(token:)
+      document_number = PurchaseRequestDocumentNumberService.call(
+        purchase_request:,
+        document_type: 'purchase_request'
+      )
 
       PurchaseRequestGenerateRequestFileService.generate_signed_purchase_request(
         purchase_request:,
-        token:,
+        document_number:,
         output_path: signed_path
       )
       PurchaseRequestGenerateRequestFileService.generate_unsigned_purchase_request(
         purchase_request:,
+        document_number:,
         output_path: unsigned_path
       )
 

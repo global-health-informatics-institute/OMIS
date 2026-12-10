@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_02_100001) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_11_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -134,6 +134,14 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_02_100001) do
     t.boolean "is_active", default: true, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "document_sequences", force: :cascade do |t|
+    t.string "document_type", null: false
+    t.integer "last_number", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["document_type"], name: "index_document_sequences_on_document_type", unique: true
   end
 
   create_table "donor_projects", force: :cascade do |t|

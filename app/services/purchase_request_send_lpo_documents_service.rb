@@ -49,18 +49,21 @@ class PurchaseRequestSendLpoDocumentsService # rubocop:disable Style/Documentati
   def generate_supplier_documents(directory, supplier) # rubocop:disable Metrics/MethodLength
     signed_lpo_path = File.join(directory, "signed_lpo_supplier_#{supplier.id}.pdf")
     unsigned_lpo_path = File.join(directory, "unsigned_lpo_supplier_#{supplier.id}.pdf")
-    token = SecureRandom.alphanumeric
-    TokenLog.create!(token: token)
+    document_number = PurchaseRequestDocumentNumberService.call(
+      purchase_request:,
+      document_type: 'local_purchase_order'
+    )
 
     PurchaseRequestGenerateLpoFileService.generate_signed_lpo(
       purchase_request:,
       supplier:,
-      token:,
+      document_number:,
       output_path: signed_lpo_path
     )
     PurchaseRequestGenerateLpoFileService.generate_unsigned_lpo(
       purchase_request:,
       supplier:,
+      document_number:,
       output_path: unsigned_lpo_path
     )
 
