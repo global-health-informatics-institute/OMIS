@@ -3,7 +3,15 @@
   <p class="text-muted small mb-3">A list of items and quoted cost expressed by the suppliers</p>
 
   <div class="table-responsive border border-dark">
-    <table class="table table-bordered table-striped align-middle mb-0">
+    <table class="table table-bordered table-striped align-middle mb-0" style="table-layout: fixed; min-width: 760px;">
+      <colgroup>
+        <col style="width: 9%;">
+        <col style="width: 10%;">
+        <col style="width: 63%;">
+        <col style="width: 8%;">
+        <col style="width: 10%;">
+        <col style="width: 10%;">
+      </colgroup>
       <thead class="table-secondary">
         <tr>
           <th scope="col" class="border-dark">Supplier</th>
@@ -25,7 +33,7 @@
                 <td class="border-2" rowspan="<%= quotations.length %>"><%= supplier.name %></td>
               <% end %>
               <td class="border-2"><%= item.item_name %></td>
-              <td class="border-2"><%= item.item_description %></td>
+              <td class="border-2 text-break"><%= item.item_description %></td>
               <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
               <td class="border-2 text-end"><%= number_with_precision(quotation.unit_price, precision: 2, delimiter: ',') %></td>
               <td class="border-2 text-end"><%= number_with_precision(item.quantity * quotation.unit_price, precision: 2, delimiter: ',') %></td>
