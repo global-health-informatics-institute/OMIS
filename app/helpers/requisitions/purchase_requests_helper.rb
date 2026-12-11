@@ -21,7 +21,9 @@ module Requisitions
     ].freeze
 
     ITEM_DETAIL_STATES = (REQUEST_DETAIL_STATES + [
+      'Pending Vendor Shortlisting - Single Quotation',
       'Pending Sourcing Quotation',
+      'Pending Vendor Analysis - Single Quotation',
       'Pending Vendor Shortlisting - IPC',
       'Pending Vendor Shortlisting - Multiple Quotation',
       'Pending LPO Check',
@@ -362,7 +364,7 @@ module Requisitions
     end
 
     def charge_display_label(charge)
-      {
+      label = {
         'levy.rate' => 'Levy',
         'vat.rate' => 'VAT',
         'dmvic.fee' => 'DMVIC Fee',
@@ -370,6 +372,11 @@ module Requisitions
         'service.withholding.tax.rate' => 'Service Withholding Tax',
         'supplies.withholding.tax.rate' => 'Supplies Withholding Tax'
       }.fetch(charge.name, charge.name.tr('.', ' ').humanize)
+
+      return label unless charge.rate?
+
+      rate = number_to_percentage(charge.value * 100, precision: 2, strip_insignificant_zeros: true)
+      "#{label} #{rate}"
     end
 
     def vendor_analysis_charge_label(charge)
