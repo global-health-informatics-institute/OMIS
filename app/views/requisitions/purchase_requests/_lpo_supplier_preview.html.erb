@@ -8,6 +8,7 @@
         <tr>
           <th scope="col" class="border-dark">Supplier</th>
           <th scope="col" class="border-dark">Item</th>
+          <th scope="col" class="border-dark">Description</th>
           <th scope="col" class="border-dark">Qty</th>
           <th scope="col" class="border-dark">Unit Price (MWK)</th>
           <th scope="col" class="border-dark">Total Value (MWK)</th>
@@ -24,6 +25,7 @@
                 <td class="border-2" rowspan="<%= quotations.length %>"><%= supplier.name %></td>
               <% end %>
               <td class="border-2"><%= item.item_name %></td>
+              <td class="border-2"><%= item.item_description %></td>
               <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
               <td class="border-2 text-end"><%= number_with_precision(quotation.unit_price, precision: 2, delimiter: ',') %></td>
               <td class="border-2 text-end"><%= number_with_precision(item.quantity * quotation.unit_price, precision: 2, delimiter: ',') %></td>
@@ -31,20 +33,20 @@
           <% end %>
           <% charge_summaries.each do |summary| %>
             <tr class="table-light">
-              <td colspan="4" class="border-0 text-end pe-4">
+              <td colspan="5" class="border-0 text-end pe-4">
                 <strong><%= charge_display_label(summary[:charge], charge_value: summary[:charge_value]) %></strong>
               </td>
               <td class="border-0 text-end"><%= number_with_precision(summary[:amount], precision: 2, delimiter: ',') %></td>
             </tr>
           <% end %>
           <tr class="table-secondary">
-            <td colspan="4" class="border-0 text-end pe-4"><strong>Total</strong></td>
+            <td colspan="5" class="border-0 text-end pe-4"><strong>Total</strong></td>
             <td class="border-0 text-end"><strong><%= number_with_precision(supplier_quotation_grand_total(quotations, charge_summaries), precision: 2, delimiter: ',') %></strong></td>
           </tr>
           <% if purchase_request.current_state == 'Pending LPO Review - Finance Team' &&
                 purchase_request.shortlisted_suppliers.many? && purchase_request.actor?(current_user) %>
             <tr>
-              <td colspan="5" class="border-0 text-end">
+              <td colspan="6" class="border-0 text-end">
                 <%= button_tag 'Decline LPO Request',
                                type: :submit,
                                formaction: decline_lpo_request_requisitions_purchase_request_path(purchase_request, supplier_id: supplier.id),
