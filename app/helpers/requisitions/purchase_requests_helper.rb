@@ -363,7 +363,7 @@ module Requisitions
       }.fetch(charge.name, charge.name.humanize)
     end
 
-    def charge_display_label(charge)
+    def charge_display_label(charge, charge_value: charge.value)
       label = {
         'levy.rate' => 'Levy',
         'vat.rate' => 'VAT',
@@ -375,7 +375,7 @@ module Requisitions
 
       return label unless charge.rate?
 
-      rate = number_to_percentage(charge.value * 100, precision: 2, strip_insignificant_zeros: true)
+      rate = number_to_percentage(charge_value * 100, precision: 2, strip_insignificant_zeros: true)
       "#{label} #{rate}"
     end
 
@@ -407,6 +407,63 @@ module Requisitions
       end
 
       total.round(2)
+    end
+
+    # Summarises the actual monetary value of the charges recorded against the selected supplier's items.
+    # Item fees apply once for every item that attracts them; a supplier charge, such as withholding tax,
+    # applies once to the supplier's total quoted amount.
+    def supplier_quotation_charge_summaries(supplier, quotations)
+      item_charge_summaries = quotations.flat_map do |quotation|
+        item = quotation.requisition_item
+        subtotal = item.quantity.to_d * quotation.unit_price
+
+        item.requisition_item_charges.map do |item_charge|
+          charge_summary(item_charge, subtotal)
+        end
+      end
+
+      supplier_subtotal = quotations.sum do |quotation|
+        item = quotation.requisition_item
+        item.quantity.to_d * quotation.unit_price
+      end
+      supplier_charge_summaries = supplier.requisition_supplier_charges.filter_map do |supplier_charge|
+        next unless supplier_charge.charge.applies_to_supplier?
+
+        charge_summary(supplier_charge, supplier_subtotal)
+      end
+
+      (item_charge_summaries + supplier_charge_summaries)
+        .group_by { |summary| [summary[:charge].id, summary[:charge_value]] }
+        .map do |(_charge_id, _charge_value), summaries|
+          summaries.first.merge(amount: summaries.sum { |summary| summary[:amount] }.round(2))
+        end
+        .sort_by do |summary|
+          charge_name = summary[:charge].name
+          [VENDOR_ANALYSIS_CHARGE_NAMES.index(charge_name) || VENDOR_ANALYSIS_CHARGE_NAMES.length, charge_name]
+        end
+    end
+
+    # Withholding tax is deducted from the amount payable; item-level taxes and fees are added to it.
+    def supplier_quotation_grand_total(quotations, charge_summaries)
+      quoted_value = quotations.sum do |quotation|
+        quotation.requisition_item.quantity.to_d * quotation.unit_price
+      end
+      charge_total = charge_summaries.sum do |summary|
+        summary[:charge].applies_to_supplier? ? -summary[:amount] : summary[:amount]
+      end
+
+      (quoted_value + charge_total).round(2)
+    end
+
+    def charge_summary(charge_record, subtotal)
+      charge = charge_record.charge
+      charge_value = charge_record.charge_value
+
+      {
+        charge:,
+        charge_value:,
+        amount: charge.rate? ? subtotal * charge_value : charge_value
+      }
     end
 
     def supplier_fulfillment_status_label(fulfillment)
