@@ -22,16 +22,20 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
     recipient_email,
     committee_meeting: nil,
     stand_in_for: nil,
-    cc_emails: []
+    cc_emails: [],
+    current_state: purchase_request.current_state,
+    supplier_fulfillment_id: nil
   )
     @purchase_request = purchase_request
     @requester_name = requester&.person&.full_name || 'the requester'
     @actor_name = actor.person.full_name
-    @current_state = purchase_request.current_state
+    @current_state = current_state
     @committee_meeting = committee_meeting
     @stand_in_for_name = stand_in_for&.person&.full_name
     @submitted_on = purchase_request.initiated_on || purchase_request.created_at.to_date
     @actor_is_requester = requester&.employee_id == actor&.employee_id
+    @review_url = "#{Rails.application.config.omis_url}/requisitions/purchase_requests/#{purchase_request.requisition_id}"
+    @review_url += "?supplier_fulfillment_id=#{supplier_fulfillment_id}" if supplier_fulfillment_id.present?
 
     mail(
       to: recipient_email,

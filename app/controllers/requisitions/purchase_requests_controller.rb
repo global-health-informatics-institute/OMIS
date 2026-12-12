@@ -311,6 +311,10 @@ module Requisitions
         purchase_request_id: params[:id],
         fulfillment_id: params[:supplier_fulfillment_id]
       )
+      PurchaseRequestStateTransitionNotificationService.notify_requester_to_accept_supplier_items(
+        fulfillment.purchase_request,
+        fulfillment
+      )
       flash[:notice] = "Delivery from #{fulfillment.supplier.name} confirmed and awaiting requester acceptance"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end

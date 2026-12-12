@@ -5,6 +5,10 @@ class PurchaseRequestStateTransitionNotificationService # rubocop:disable Style/
     def call(purchase_request, action_description:)
       new(purchase_request, action_description).call
     end
+
+    def notify_requester_to_accept_supplier_items(purchase_request, fulfillment)
+      new(purchase_request, nil).notify_requester_to_accept_supplier_items(fulfillment)
+    end
   end
 
   def initialize(purchase_request, action_description)
@@ -40,6 +44,26 @@ class PurchaseRequestStateTransitionNotificationService # rubocop:disable Style/
       ).deliver_later
     end
   end
+
+  public
+
+  def notify_requester_to_accept_supplier_items(fulfillment)
+    recipient_email = email_for(requester)
+    return false if recipient_email.blank?
+
+    deliver_notification('supplier item acceptance request') do
+      PurchaseRequestMailer.review_required(
+        @purchase_request,
+        requester,
+        requester,
+        recipient_email,
+        current_state: 'Pending Item Acceptance',
+        supplier_fulfillment_id: fulfillment.id
+      ).deliver_later
+    end
+  end
+
+  private
 
   def notify_actor(actor)
     sent = [notify_actor_recipient(actor)]

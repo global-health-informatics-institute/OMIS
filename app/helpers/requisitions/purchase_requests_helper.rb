@@ -114,6 +114,23 @@ module Requisitions
       stamp.duty.fee
     ].freeze
 
+    SUPPLIER_FULFILLMENT_WORKFLOW_STATES = {
+      'pending_delivery_confirmation' => 'Pending Delivery Confirmation',
+      'pending_item_acceptance' => 'Pending Item Acceptance',
+      'pending_payment_request' => 'Pending Payment Request',
+      'pending_payment_request_review_finance' => 'Pending Payment Request Review - Finance Team',
+      'pending_payment_request_review_ed' => 'Pending Payment Request Review (Payment Voucher) - ED',
+      'completed' => 'Purchase Request Complete'
+    }.freeze
+
+    SUPPLIER_FULFILLMENT_STATUS_LABELS = {
+      'pending_delivery_confirmation' => 'Pending Delivery Confirmation',
+      'pending_item_acceptance' => 'Pending Item Acceptance',
+      'pending_payment_request' => 'Pending Payment Request',
+      'pending_payment_request_review_finance' => 'Pending Payment Request Review - Finance Team',
+      'pending_payment_request_review_ed' => 'Pending Payment Request Review - ED'
+    }.freeze
+
     def purchase_request_state_badge_class(state) # rubocop:disable Metrics/MethodLength
       case state.to_s.downcase
       when 'requested', 'pending approval', 'pending supervisor approval'
@@ -467,7 +484,7 @@ module Requisitions
     end
 
     def supplier_fulfillment_status_label(fulfillment)
-      fulfillment.status.humanize
+      SUPPLIER_FULFILLMENT_STATUS_LABELS.fetch(fulfillment.status, fulfillment.status.humanize)
     end
 
     def supplier_fulfillment_status_class(fulfillment)
@@ -518,13 +535,19 @@ module Requisitions
       case fulfillment.status
       when 'pending_delivery_confirmation'
         {
-          description: "Items from #{supplier_name} are awaiting delivery confirmation.",
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "Items from #{supplier_name} are awaiting delivery confirmation."
+          ),
           actors: ['the finance team'],
           next_steps: [{ action: 'Confirm Delivery', description: 'Moves this supplier fulfillment to item acceptance.' }]
         }
       when 'pending_item_acceptance'
         {
-          description: "The requester must confirm whether the items delivered by #{supplier_name} were accepted.",
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "The requester must confirm whether the items delivered by #{supplier_name} were accepted."
+          ),
           actors: ['the requester'],
           next_steps: [
             { action: 'Accept Items', description: 'Makes this supplier fulfillment ready for payment preparation.' },
@@ -533,29 +556,50 @@ module Requisitions
         }
       when 'pending_payment_request'
         {
-          description: "Accepted items from #{supplier_name} are ready for payment request preparation.",
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "Accepted items from #{supplier_name} are ready for payment request preparation."
+          ),
           actors: ['the finance team'],
           next_steps: [{ action: 'Prepare Payment Request', description: 'Sends this supplier fulfillment for finance review.' }]
         }
       when 'pending_payment_request_review_finance'
         {
-          description: "The payment request for #{supplier_name} is awaiting finance review.",
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "The payment request for #{supplier_name} is awaiting finance review."
+          ),
           actors: ['the finance team'],
           next_steps: [{ action: 'Approve Payment Request', description: 'Sends this supplier fulfillment to the Executive Director for approval.' }]
         }
       when 'pending_payment_request_review_ed'
         {
-          description: "The payment request for #{supplier_name} is awaiting Executive Director approval.",
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "The payment request for #{supplier_name} is awaiting Executive Director approval."
+          ),
           actors: ['the Executive Director'],
           next_steps: [{ action: 'Approve Payment Request', description: 'Completes this supplier fulfillment and sends its payment voucher.' }]
         }
       when 'completed'
-        { description: "The fulfillment for #{supplier_name} is complete.", actors: [], next_steps: [] }
+        {
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "The fulfillment for #{supplier_name} is complete."
+          ),
+          actors: [],
+          next_steps: []
+        }
       when 'payment_terminated'
         { description: "The payment request for #{supplier_name} was terminated.", actors: [], next_steps: [] }
       else
         { description: "The fulfillment for #{supplier_name} is being processed.", actors: [], next_steps: [] }
       end
+    end
+
+    def supplier_fulfillment_seeded_description(fulfillment, fallback)
+      state_name = SUPPLIER_FULFILLMENT_WORKFLOW_STATES[fulfillment.status]
+      WorkflowState.find_by(state: state_name)&.description.presence || fallback
     end
 
     def workflow_step_actors(workflow_state_id, transitions) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
