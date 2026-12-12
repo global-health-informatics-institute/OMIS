@@ -2,7 +2,7 @@
   <h6 class="mb-1">Suppliers Quotation Review</h6>
   <p class="text-muted small mb-3">A list of items and quoted cost expressed by the suppliers</p>
 
-  <div class="table-responsive border border-dark">
+  <div class="table-responsive">
     <table class="table table-bordered table-striped align-middle mb-0" style="table-layout: fixed; min-width: 760px;">
       <colgroup>
         <col style="width: 9%;">
@@ -12,7 +12,7 @@
         <col style="width: 10%;">
         <col style="width: 10%;">
       </colgroup>
-      <thead class="table-secondary">
+      <thead class="table-secondary  border border-dark">
         <tr>
           <th scope="col" class="border-dark">Supplier</th>
           <th scope="col" class="border-dark">Item</th>
@@ -22,7 +22,7 @@
           <th scope="col" class="border-dark">Total Value (MWK)</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody class="border border-dark">
         <% suppliers.each do |supplier| %>
           <% quotations = supplier.requisition_item_quotations.selected.to_a %>
           <% charge_summaries = supplier_quotation_charge_summaries(supplier, quotations) %>
