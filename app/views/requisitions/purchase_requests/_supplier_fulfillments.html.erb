@@ -1,57 +1,63 @@
-<% fulfillments.each do |fulfillment| %>
-  <% supplier = fulfillment.supplier %>
-  <% quotations = supplier.requisition_item_quotations.selected.includes(requisition_item: { requisition_item_charges: :charge }).to_a %>
-  <% item_charges = quotations.flat_map { |quotation| quotation.requisition_item.requisition_item_charges.to_a }.uniq { |charge_record| [charge_record.charge_id, charge_record.charge_value] } %>
-  <% supplier_charges = supplier.requisition_supplier_charges.includes(:charge).select { |charge_record| charge_record.charge.applies_to_supplier? } %>
-    <h6 class="mb-1"><%= supplier.name %> - Supplier Fulfillment</h6>
-    <p class="text-muted mb-4">Each supplier progresses independently through delivery, item acceptance, and payment preparation.</p>
-    <section class="border rounded border-dark p-3">
-      <div class="table-responsive border border-dark">
-        <table class="table table-bordered table-striped align-middle mb-0">
-          <thead class="table-secondary">
-            <tr>
-              <th class="border border-dark">Item</th>
-              <th class="border border-dark">Description</th>
-              <th class="border border-dark">Qty</th>
-              <th class="border border-dark">Unit Price (MWK)</th>
-              <th class="border border-dark">Quoted Total (MWK)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% quotations.each do |quotation| %>
-              <% item = quotation.requisition_item %>
-              <tr>
-                <td class="border-2"><%= item.item_name %></td>
-                <td class="border-2"><%= item.item_description %></td>
-                <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
-                <td class="border-2"><%= number_with_precision(quotation.unit_price, precision: 2, delimiter: ',') %></td>
-                <td class="border-2"><%= number_with_precision(supplier_quotation_total(item, quotation), precision: 2, delimiter: ',') %></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      </div>
-      <% if item_charges.any? || supplier_charges.any? %>
-        <table class="table table-borderless align-middle mb-0">
-          <tbody>
-            <% item_charges.each do |charge_record| %>
-              <tr>
-                <td class="border-0 w-75 text-end pe-4"><strong><%= charge_display_label(charge_record.charge) %></strong></td>
-                <td class="border-0 w-25 text-end"><%= charge_snapshot_value(charge_record) %></td>
-              </tr>
-            <% end %>
-            <% supplier_charges.each do |charge_record| %>
-              <tr>
-                <td class="border-0 w-75 text-end pe-4"><strong><%= charge_display_label(charge_record.charge) %></strong></td>
-                <td class="border-0 w-25 text-end"><%= charge_snapshot_value(charge_record) %></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      <% end %>
-    </section>
+<section class="mt-4">
+  <h6 class="mb-1">Suppliers Quotation Review</h6>
+  <p class="text-muted small mb-3">A list of items and quoted cost expressed by the suppliers.</p>
 
-    <div class="d-flex justify-content-end gap-2 pt-4">
+  <% fulfillments.each do |fulfillment| %>
+    <% supplier = fulfillment.supplier %>
+    <% quotations = supplier.requisition_item_quotations.selected.includes(requisition_item: { requisition_item_charges: :charge }).to_a %>
+    <% charge_summaries = supplier_quotation_charge_summaries(supplier, quotations) %>
+
+    <div class="table-responsive border border-dark mb-3">
+      <table class="table table-bordered table-striped align-middle mb-0" style="table-layout: fixed; min-width: 760px;">
+        <colgroup>
+          <col style="width: 9%;">
+          <col style="width: 10%;">
+          <col style="width: 63%;">
+          <col style="width: 8%;">
+          <col style="width: 10%;">
+          <col style="width: 10%;">
+        </colgroup>
+        <thead class="table-secondary">
+          <tr class="border border-dark">
+            <th scope="col" class="border-dark">Supplier</th>
+            <th scope="col" class="border-dark">Item</th>
+            <th scope="col" class="border-dark">Description</th>
+            <th scope="col" class="border-dark">Qty</th>
+            <th scope="col" class="border-dark">Unit Price (MWK)</th>
+            <th scope="col" class="border-dark">Total Value (MWK)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% quotations.each_with_index do |quotation, quotation_index| %>
+            <% item = quotation.requisition_item %>
+            <tr>
+              <% if quotation_index.zero? %>
+                <td class="border-2" rowspan="<%= quotations.length %>"><%= supplier.name %></td>
+              <% end %>
+              <td class="border-2"><%= item.item_name %></td>
+              <td class="border-2 text-break"><%= item.item_description %></td>
+              <td class="border-2"><%= number_with_precision(item.quantity, precision: 2, strip_insignificant_zeros: true) %></td>
+              <td class="border-2 text-end"><%= number_with_precision(quotation.unit_price, precision: 2, delimiter: ',') %></td>
+              <td class="border-2 text-end"><%= number_with_precision(item.quantity * quotation.unit_price, precision: 2, delimiter: ',') %></td>
+            </tr>
+          <% end %>
+          <% charge_summaries.each do |summary| %>
+            <tr class="table-light">
+              <td colspan="5" class="border-0 text-end pe-4">
+                <strong><%= charge_display_label(summary[:charge], charge_value: summary[:charge_value]) %></strong>
+              </td>
+              <td class="border-0 text-end"><%= number_with_precision(summary[:amount], precision: 2, delimiter: ',') %></td>
+            </tr>
+          <% end %>
+          <tr class="table-secondary">
+            <td colspan="5" class="border-0 text-end pe-4"><strong>Total</strong></td>
+            <td class="border-0 text-end"><strong><%= number_with_precision(supplier_quotation_grand_total(quotations, charge_summaries), precision: 2, delimiter: ',') %></strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 mb-4">
       <% if fulfillment.pending_delivery_confirmation? && purchase_request.actor?(current_user) %>
         <%= button_tag 'Confirm Delivery',
                         type: :submit,
@@ -102,4 +108,5 @@
                          data: { turbo_confirm: "Terminate the payment request for #{supplier.name}?" } %>
       <% end %>
     </div>
-<% end %>
+  <% end %>
+</section>
