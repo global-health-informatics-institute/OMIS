@@ -2,30 +2,31 @@
   <h6 class="mb-1">Suppliers Quotation Review</h6>
   <p class="text-muted small mb-3">A list of items and quoted cost expressed by the suppliers</p>
 
-  <div class="table-responsive">
-    <table class="table table-bordered table-striped align-middle mb-0" style="table-layout: fixed; min-width: 760px;">
-      <colgroup>
-        <col style="width: 9%;">
-        <col style="width: 10%;">
-        <col style="width: 63%;">
-        <col style="width: 8%;">
-        <col style="width: 10%;">
-        <col style="width: 10%;">
-      </colgroup>
-      <thead class="table-secondary  border border-dark">
-        <tr>
-          <th scope="col" class="border-dark">Supplier</th>
-          <th scope="col" class="border-dark">Item</th>
-          <th scope="col" class="border-dark">Description</th>
-          <th scope="col" class="border-dark">Qty</th>
-          <th scope="col" class="border-dark">Unit Price (MWK)</th>
-          <th scope="col" class="border-dark">Total Value (MWK)</th>
-        </tr>
-      </thead>
-      <tbody class="border border-dark">
-        <% suppliers.each do |supplier| %>
-          <% quotations = supplier.requisition_item_quotations.selected.to_a %>
-          <% charge_summaries = supplier_quotation_charge_summaries(supplier, quotations) %>
+  <% suppliers.each_with_index do |supplier, supplier_index| %>
+    <% quotations = supplier.requisition_item_quotations.selected.to_a %>
+    <% charge_summaries = supplier_quotation_charge_summaries(supplier, quotations) %>
+
+    <div class="table-responsive border border-dark">
+      <table class="table table-bordered table-striped align-middle mb-0" style="table-layout: fixed; min-width: 760px;">
+        <colgroup>
+          <col style="width: 9%;">
+          <col style="width: 10%;">
+          <col style="width: 63%;">
+          <col style="width: 8%;">
+          <col style="width: 10%;">
+          <col style="width: 10%;">
+        </colgroup>
+        <thead class="table-secondary">
+          <tr>
+            <th scope="col" class="border-dark">Supplier</th>
+            <th scope="col" class="border-dark">Item</th>
+            <th scope="col" class="border-dark">Description</th>
+            <th scope="col" class="border-dark">Qty</th>
+            <th scope="col" class="border-dark">Unit Price (MWK)</th>
+            <th scope="col" class="border-dark">Total Value (MWK)</th>
+          </tr>
+        </thead>
+        <tbody>
           <% quotations.each_with_index do |quotation, quotation_index| %>
             <% item = quotation.requisition_item %>
             <tr>
@@ -64,10 +65,14 @@
               </td>
             </tr>
           <% end %>
-        <% end %>
-      </tbody>
-    </table>
-  </div>
+        </tbody>
+      </table>
+    </div>
+
+    <% if supplier_index < suppliers.size - 1 %>
+      <div class="my-4 py-1"></div>
+    <% end %>
+  <% end %>
 
   <% if purchase_request.purchase_request_detail.vendor_selection_reason.present? %>
     <div class="mt-3">
