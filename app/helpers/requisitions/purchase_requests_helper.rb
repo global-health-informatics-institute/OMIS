@@ -266,10 +266,15 @@ module Requisitions
       when :supplier_price_entry
         state.in?(SUPPLIER_PRICE_ENTRY_STATES) && purchase_request.shortlisted_suppliers.exists? && !purchase_request.requester?(current_user)
       when :supplier_selection
-        state.in?(SUPPLIER_SELECTION_STATES) && purchase_request.shortlisted_suppliers.exists? && !purchase_request.requester?(current_user)
+        state.in?(SUPPLIER_SELECTION_STATES) &&
+          purchase_request.shortlisted_suppliers.exists? &&
+          @focused_supplier_fulfillment.blank? &&
+          !purchase_request.requester?(current_user)
       when :lpo_supplier_preview
         state.in?(LPO_SUPPLIER_PREVIEW_STATES) &&
-          lpo_preview_suppliers(purchase_request).exists? && !purchase_request.requester?(current_user)
+          lpo_preview_suppliers(purchase_request).exists? &&
+          @focused_supplier_fulfillment.blank? &&
+          !purchase_request.requester?(current_user)
       when :supplier_fulfillments
         fulfillments = purchase_request.supplier_fulfillments.where.not(status: 'delivery_failed')
         fulfillments.exists? && (!purchase_request.requester?(current_user) || fulfillments.where(status: 'pending_item_acceptance').exists?)

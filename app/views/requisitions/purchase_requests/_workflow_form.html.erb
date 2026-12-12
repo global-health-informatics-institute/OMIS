@@ -340,11 +340,19 @@
 
 
     <%= render_section_if @purchase_request, :action_items do %>
-        <% if @possible_actions.present? %>
+        <% displayed_actions = if @focused_supplier_fulfillment.present?
+                                  []
+                                else
+                                  @possible_actions.reject do |action|
+                                    (@purchase_request.current_state == 'Pending LPO Check' && action == 'Forward to Payment Request') ||
+                                      (@purchase_request.current_state == 'Pending LPO Review - Finance Team' &&
+                                       action == 'Decline LPO Request' && @purchase_request.shortlisted_suppliers.many?)
+                                  end
+                                end %>
+        <% if displayed_actions.present? %>
             <div class="row p-3">
                 <div class="col gap-2 d-flex">
-                    <% child_fulfillment_actions = ['Choose Other Vendor', 'Confirm Delivery', 'Mark Delivery as Failed', 'Accept Item', 'Decline Item', 'Prepare Payment Request', 'Approve Payment Request', 'Terminate Payment Request'] %>
-                    <% @possible_actions.reject { |action| (@purchase_request.current_state == 'Pending LPO Check' && action == 'Forward to Payment Request') || (@purchase_request.current_state == 'Pending LPO Review - Finance Team' && action == 'Decline LPO Request' && @purchase_request.shortlisted_suppliers.many?) || (@purchase_request.supplier_fulfillments.exists? && action.in?(child_fulfillment_actions)) }.each do |action| %>
+                    <% displayed_actions.each do |action| %>
                         <% action_label = purchase_request_action_label(action) %>
                         <% if action == 'Require IPC Review' %>
                             <%= link_to action_label,

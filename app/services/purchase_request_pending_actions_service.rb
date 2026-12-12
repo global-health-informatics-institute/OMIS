@@ -63,17 +63,18 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
   end
 
   def delivery_fulfillment_actions
+    return [] unless employee_can_act_on_state?('Pending Delivery Confirmation')
+
     SupplierFulfillment.includes(:supplier, purchase_request: :initiator)
-                       .where(requisition_id: actor_request_ids | stand_in_actor_request_ids,
-                              status: 'pending_delivery_confirmation')
-                       .map { |fulfillment| fulfillment_action(fulfillment, 'Confirm delivery') }
+                       .where(status: 'pending_delivery_confirmation')
+                       .map { |fulfillment| fulfillment_action(fulfillment) }
   end
 
   def item_acceptance_fulfillment_actions
     SupplierFulfillment.joins(:purchase_request)
                        .includes(:supplier, purchase_request: :initiator)
-                       .where(status: 'pending_item_acceptance', requisitions: { initiated_by: employee.id })
-                       .map { |fulfillment| fulfillment_action(fulfillment, 'Accept items from') }
+                       .where(status: 'pending_item_acceptance', requisitions: { initiated_by: requester_employee_ids })
+                       .map { |fulfillment| fulfillment_action(fulfillment) }
   end
 
   def payment_request_fulfillment_actions
@@ -82,22 +83,14 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
 
       SupplierFulfillment.includes(:supplier, purchase_request: :initiator)
                          .where(status:)
-                         .map { |fulfillment| fulfillment_action(fulfillment, payment_action_label(status)) }
+                         .map { |fulfillment| fulfillment_action(fulfillment) }
     end.flatten(1)
   end
 
-  def payment_action_label(status)
-    {
-      'pending_payment_request' => 'Prepare payment request for',
-      'pending_payment_request_review_finance' => 'Review payment request for',
-      'pending_payment_request_review_ed' => 'Approve payment request for'
-    }.fetch(status)
-  end
-
-  def fulfillment_action(fulfillment, action)
+  def fulfillment_action(fulfillment)
     purchase_request = fulfillment.purchase_request
     [
-      "#{action} #{fulfillment.supplier.name} for #{purchase_request.purpose}",
+      action_description(purchase_request, supplier: fulfillment.supplier),
       fulfillment_path(purchase_request, fulfillment),
       'purchase_requests'
     ]
@@ -110,14 +103,12 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
     )
   end
 
-  def action_description(purchase_request)
-    requester = if purchase_request.initiated_by == employee.id
-                  'your purchase request'
-                else
-                  "purchase request by #{purchase_request.initiated_by_full_name}"
-                end
+  def action_description(purchase_request, supplier: nil)
+    requester_name = purchase_request.initiated_by_full_name.presence || 'the requester'
+    description = "Purchase Request: review requisition made by #{requester_name} for #{purchase_request.purpose}. " \
+                  "Requested #{requested_on(purchase_request)}"
 
-    "Review #{requester} for #{purchase_request.purpose}. Requested #{requested_on(purchase_request)}"
+    supplier ? "#{description} (Supplier: #{supplier.name})" : description
   end
 
   def pending_request_ids
@@ -183,6 +174,10 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
                      .where(initiated_by: employee.id)
                      .where.not(workflow_states: { state: TERMINAL_STATES })
                      .pluck(:requisition_id)
+  end
+
+  def requester_employee_ids
+    [employee, *employee.active_leave_stand_ins].map(&:employee_id)
   end
 
   def purchase_requests
