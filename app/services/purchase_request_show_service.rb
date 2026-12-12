@@ -10,7 +10,9 @@ class PurchaseRequestShowService # rubocop:disable Style/Documentation
               "PurchaseRequestShowService expects a params Hash, but received a #{id.class.name}. Please pass `params` from the controller." # rubocop:disable Layout/LineLength
       end
 
-      build_requisition_attributes(id)
+      purchase_request = build_requisition_attributes(id)
+      PurchaseRequestSupplierFulfillmentService.ensure_split_tracks!(purchase_request)
+      purchase_request
     end
 
     private

@@ -299,7 +299,7 @@
         <% fulfillments = if @focused_supplier_fulfillment
                             SupplierFulfillment.where(id: @focused_supplier_fulfillment.id)
                           else
-                            @purchase_request.supplier_fulfillments.where.not(status: 'delivery_failed')
+                            @purchase_request.supplier_fulfillments.where.not(status: %w[delivery_failed lpo_declined])
                           end %>
         <%= render 'supplier_fulfillments',
                    purchase_request: @purchase_request,
@@ -340,7 +340,7 @@
 
 
     <%= render_section_if @purchase_request, :action_items do %>
-        <% displayed_actions = if @focused_supplier_fulfillment.present?
+        <% displayed_actions = if supplier_fulfillment_started?(@purchase_request)
                                   []
                                 else
                                   @possible_actions.reject do |action|

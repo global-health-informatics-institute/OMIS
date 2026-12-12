@@ -10,13 +10,14 @@ class PurchaseRequestSendLpoDocumentsService # rubocop:disable Style/Documentati
   ].freeze
 
   class << self
-    def call(purchase_request)
-      new(purchase_request).call
+    def call(purchase_request, suppliers: nil)
+      new(purchase_request, suppliers).call
     end
   end
 
-  def initialize(purchase_request)
+  def initialize(purchase_request, suppliers)
     @purchase_request = purchase_request
+    @suppliers = suppliers
   end
 
   def call # rubocop:disable Metrics/MethodLength
@@ -41,7 +42,7 @@ class PurchaseRequestSendLpoDocumentsService # rubocop:disable Style/Documentati
   attr_reader :purchase_request
 
   def lpo_suppliers
-    @lpo_suppliers ||= purchase_request.lpo_suppliers.to_a.tap do |suppliers|
+    @lpo_suppliers ||= (@suppliers || purchase_request.lpo_suppliers).to_a.tap do |suppliers|
       raise ArgumentError, 'No selected supplier accepts an LPO' if suppliers.empty?
     end
   end

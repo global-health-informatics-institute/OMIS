@@ -8,15 +8,6 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
     'Purchase Request Complete'
   ].freeze
 
-  # A mixed request may have direct-payment suppliers while another supplier's
-  # LPO is still being prepared or approved. Those LPO actions remain parent
-  # actions; all later work belongs exclusively to SupplierFulfillment.
-  PARENT_ACTIONABLE_AFTER_SPLIT_STATES = [
-    'Pending LPO Request Submission',
-    'Pending LPO Review - Finance Team',
-    'Pending LPO Review - ED'
-  ].freeze
-
   class << self
     def for(employee)
       new(employee).call
@@ -28,6 +19,7 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
   end
 
   def call
+    ensure_existing_lpo_tracks
     parent_request_actions + supplier_fulfillment_actions
   end
 
@@ -50,16 +42,33 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
   end
 
   def supplier_fulfillment_owns_actions?(purchase_request)
-    supplier_fulfillment_request_ids.include?(purchase_request.requisition_id) &&
-      !purchase_request.current_state.in?(PARENT_ACTIONABLE_AFTER_SPLIT_STATES)
+    supplier_fulfillment_request_ids.include?(purchase_request.requisition_id)
   end
 
   def supplier_fulfillment_request_ids
     @supplier_fulfillment_request_ids ||= SupplierFulfillment.distinct.pluck(:requisition_id)
   end
 
+  def ensure_existing_lpo_tracks
+    purchase_requests.joins(:workflow_state)
+                     .where(workflow_states: { state: PurchaseRequestSupplierFulfillmentService::SPLIT_PARENT_STATES })
+                     .find_each do |purchase_request|
+      PurchaseRequestSupplierFulfillmentService.ensure_split_tracks!(purchase_request)
+    end
+  end
+
   def supplier_fulfillment_actions
-    delivery_fulfillment_actions + item_acceptance_fulfillment_actions + payment_request_fulfillment_actions
+    lpo_fulfillment_actions + delivery_fulfillment_actions + item_acceptance_fulfillment_actions + payment_request_fulfillment_actions
+  end
+
+  def lpo_fulfillment_actions
+    SupplierFulfillment::LPO_WORKFLOW_STATES.filter_map do |status, state_name|
+      next unless employee_can_act_on_state?(state_name)
+
+      SupplierFulfillment.includes(:supplier, purchase_request: :initiator)
+                         .where(status:)
+                         .map { |fulfillment| fulfillment_action(fulfillment) }
+    end.flatten(1)
   end
 
   def delivery_fulfillment_actions
@@ -90,7 +99,7 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
   def fulfillment_action(fulfillment)
     purchase_request = fulfillment.purchase_request
     [
-      action_description(purchase_request, supplier: fulfillment.supplier),
+      fulfillment_action_description(purchase_request, fulfillment),
       fulfillment_path(purchase_request, fulfillment),
       'purchase_requests'
     ]
@@ -103,12 +112,35 @@ class PurchaseRequestPendingActionsService # rubocop:disable Style/Documentation
     )
   end
 
-  def action_description(purchase_request, supplier: nil)
-    requester_name = purchase_request.initiated_by_full_name.presence || 'the requester'
-    description = "Purchase Request: review requisition made by #{requester_name} for #{purchase_request.purpose}. " \
-                  "Requested #{requested_on(purchase_request)}"
+  def action_description(purchase_request)
+    requester = if purchase_request.initiated_by == employee.id
+                  'your purchase request'
+                else
+                  "purchase request by #{purchase_request.initiated_by_full_name}"
+                end
 
-    supplier ? "#{description} (Supplier: #{supplier.name})" : description
+    "Review #{requester} for #{purchase_request.purpose}. Requested #{requested_on(purchase_request)}"
+  end
+
+  def fulfillment_action_description(purchase_request, fulfillment)
+    requester_name = purchase_request.initiated_by_full_name.presence || 'the requester'
+    action = fulfillment_next_action(fulfillment)
+
+    "Purchase Request: #{action} for #{fulfillment.supplier.name} — requisition made by #{requester_name} " \
+      "for #{purchase_request.purpose}. Requested #{requested_on(purchase_request)}"
+  end
+
+  def fulfillment_next_action(fulfillment)
+    {
+      'pending_delivery_confirmation' => 'confirm delivery',
+      'pending_item_acceptance' => 'accept items',
+      'pending_lpo_request_submission' => 'prepare LPO request',
+      'pending_lpo_review_finance' => 'review LPO request',
+      'pending_lpo_review_ed' => 'approve LPO request',
+      'pending_payment_request' => 'prepare payment request',
+      'pending_payment_request_review_finance' => 'review payment request',
+      'pending_payment_request_review_ed' => 'approve payment request'
+    }.fetch(fulfillment.status, 'review')
   end
 
   def pending_request_ids

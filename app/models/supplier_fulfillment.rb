@@ -3,6 +3,9 @@
 # Tracks delivery, acceptance, and payment approval independently for one supplier.
 class SupplierFulfillment < ApplicationRecord
   STATUSES = %w[
+    pending_lpo_request_submission
+    pending_lpo_review_finance
+    pending_lpo_review_ed
     pending_delivery_confirmation
     pending_item_acceptance
     pending_payment_request
@@ -11,7 +14,14 @@ class SupplierFulfillment < ApplicationRecord
     completed
     payment_terminated
     delivery_failed
+    lpo_declined
   ].freeze
+
+  LPO_WORKFLOW_STATES = {
+    'pending_lpo_request_submission' => 'Pending LPO Request Submission',
+    'pending_lpo_review_finance' => 'Pending LPO Review - Finance Team',
+    'pending_lpo_review_ed' => 'Pending LPO Review - ED'
+  }.freeze
 
   PAYMENT_WORKFLOW_STATES = {
     'pending_payment_request' => 'Pending Payment Request',
@@ -32,6 +42,9 @@ class SupplierFulfillment < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   def pending_delivery_confirmation? = status == 'pending_delivery_confirmation'
+  def pending_lpo_request_submission? = status == 'pending_lpo_request_submission'
+  def pending_lpo_review_finance? = status == 'pending_lpo_review_finance'
+  def pending_lpo_review_ed? = status == 'pending_lpo_review_ed'
   def pending_item_acceptance? = status == 'pending_item_acceptance'
   def pending_payment_request? = status == 'pending_payment_request'
   def pending_payment_request_review_finance? = status == 'pending_payment_request_review_finance'
@@ -47,7 +60,16 @@ class SupplierFulfillment < ApplicationRecord
   end
 
   def payment_action_available_to?(user)
-    state_name = PAYMENT_WORKFLOW_STATES[status]
+    action_available_to_state?(user, PAYMENT_WORKFLOW_STATES[status])
+  end
+
+  def lpo_action_available_to?(user)
+    action_available_to_state?(user, LPO_WORKFLOW_STATES[status])
+  end
+
+  private
+
+  def action_available_to_state?(user, state_name)
     employee = user&.employee
     return false unless state_name && employee
 

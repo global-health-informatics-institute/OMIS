@@ -248,6 +248,8 @@ module Requisitions
     end
 
     def prepare_lpo_request
+      return prepare_supplier_lpo_request if params[:supplier_fulfillment_id].present?
+
       @purchase_request = PurchaseRequestPrepareLpoService.prepare_lpo_request(
         params[:id], prepared_by: workflow_actor_id
       )
@@ -256,6 +258,8 @@ module Requisitions
     end
 
     def approve_lpo_request
+      return approve_supplier_lpo_request if params[:supplier_fulfillment_id].present?
+
       @purchase_request = PurchaseRequestApproveLpoService.approve_lpo_request(
         params[:id], approved_by: workflow_actor_id
       )
@@ -264,6 +268,8 @@ module Requisitions
     end
 
     def decline_lpo_request
+      return decline_supplier_lpo_request if params[:supplier_fulfillment_id].present?
+
       @purchase_request = PurchaseRequestDeclineLpoService.decline_lpo_request(
         params[:id],
         supplier_id: params[:supplier_id]
@@ -429,6 +435,39 @@ module Requisitions
     def destroy; end
 
     private
+
+    def prepare_supplier_lpo_request
+      fulfillment = PurchaseRequestSupplierFulfillmentService.prepare_lpo_request(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id],
+        prepared_by: workflow_actor_id
+      )
+      flash[:notice] = "LPO request for #{fulfillment.supplier.name} prepared for finance review"
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
+    end
+
+    def approve_supplier_lpo_request
+      fulfillment = PurchaseRequestSupplierFulfillmentService.approve_lpo_request(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id],
+        approved_by: workflow_actor_id
+      )
+      flash[:notice] = if fulfillment.pending_delivery_confirmation?
+                         "LPO request for #{fulfillment.supplier.name} approved and LPO documents sent"
+                       else
+                         "LPO request for #{fulfillment.supplier.name} approved"
+                       end
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
+    end
+
+    def decline_supplier_lpo_request
+      fulfillment = PurchaseRequestSupplierFulfillmentService.decline_lpo_request(
+        purchase_request_id: params[:id],
+        fulfillment_id: params[:supplier_fulfillment_id]
+      )
+      flash[:notice] = "LPO request for #{fulfillment.supplier.name} declined"
+      redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
+    end
 
     def permit_purchase_request_params # rubocop:disable Metrics/MethodLength
       params.require(:purchase_request).permit(

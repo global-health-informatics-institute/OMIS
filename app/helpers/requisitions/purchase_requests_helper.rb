@@ -115,6 +115,9 @@ module Requisitions
     ].freeze
 
     SUPPLIER_FULFILLMENT_WORKFLOW_STATES = {
+      'pending_lpo_request_submission' => 'Pending LPO Request Submission',
+      'pending_lpo_review_finance' => 'Pending LPO Review - Finance Team',
+      'pending_lpo_review_ed' => 'Pending LPO Review - ED',
       'pending_delivery_confirmation' => 'Pending Delivery Confirmation',
       'pending_item_acceptance' => 'Pending Item Acceptance',
       'pending_payment_request' => 'Pending Payment Request',
@@ -124,6 +127,9 @@ module Requisitions
     }.freeze
 
     SUPPLIER_FULFILLMENT_STATUS_LABELS = {
+      'pending_lpo_request_submission' => 'Pending LPO Request Submission',
+      'pending_lpo_review_finance' => 'Pending LPO Review - Finance Team',
+      'pending_lpo_review_ed' => 'Pending LPO Review - ED',
       'pending_delivery_confirmation' => 'Pending Delivery Confirmation',
       'pending_item_acceptance' => 'Pending Item Acceptance',
       'pending_payment_request' => 'Pending Payment Request',
@@ -268,15 +274,15 @@ module Requisitions
       when :supplier_selection
         state.in?(SUPPLIER_SELECTION_STATES) &&
           purchase_request.shortlisted_suppliers.exists? &&
-          @focused_supplier_fulfillment.blank? &&
+          !supplier_fulfillment_started?(purchase_request) &&
           !purchase_request.requester?(current_user)
       when :lpo_supplier_preview
         state.in?(LPO_SUPPLIER_PREVIEW_STATES) &&
           lpo_preview_suppliers(purchase_request).exists? &&
-          @focused_supplier_fulfillment.blank? &&
+          !supplier_fulfillment_started?(purchase_request) &&
           !purchase_request.requester?(current_user)
       when :supplier_fulfillments
-        fulfillments = purchase_request.supplier_fulfillments.where.not(status: 'delivery_failed')
+        fulfillments = purchase_request.supplier_fulfillments.where.not(status: %w[delivery_failed lpo_declined])
         fulfillments.exists? && (!purchase_request.requester?(current_user) || fulfillments.where(status: 'pending_item_acceptance').exists?)
       when :tax_rates
         state.in?(TAX_RATE_STATES) && current_user&.employee_id != purchase_request.initiated_by
@@ -298,6 +304,10 @@ module Requisitions
       return purchase_request.selected_suppliers if purchase_request.current_state == 'Pending LPO Check'
 
       purchase_request.lpo_suppliers
+    end
+
+    def supplier_fulfillment_started?(purchase_request)
+      purchase_request.supplier_fulfillments.where.not(status: %w[delivery_failed lpo_declined]).exists?
     end
 
     def action_route_verb(action)
@@ -538,6 +548,33 @@ module Requisitions
       supplier_name = fulfillment.supplier.name
 
       case fulfillment.status
+      when 'pending_lpo_request_submission'
+        {
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "The LPO request for #{supplier_name} is ready for preparation."
+          ),
+          actors: ['the finance team'],
+          next_steps: [{ action: 'Prepare LPO Request', description: 'Sends this supplier LPO request for finance review.' }]
+        }
+      when 'pending_lpo_review_finance'
+        {
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "The LPO request for #{supplier_name} is awaiting finance review."
+          ),
+          actors: ['the finance team'],
+          next_steps: [{ action: 'Approve LPO Request', description: 'Sends this supplier LPO request to the Executive Director for approval.' }]
+        }
+      when 'pending_lpo_review_ed'
+        {
+          description: supplier_fulfillment_seeded_description(
+            fulfillment,
+            "The LPO request for #{supplier_name} is awaiting Executive Director approval."
+          ),
+          actors: ['the Executive Director'],
+          next_steps: [{ action: 'Approve LPO Request', description: 'Approves this supplier LPO and sends its documents.' }]
+        }
       when 'pending_delivery_confirmation'
         {
           description: supplier_fulfillment_seeded_description(

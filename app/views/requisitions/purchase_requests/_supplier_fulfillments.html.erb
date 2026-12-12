@@ -58,7 +58,29 @@
     </div>
 
     <div class="d-flex justify-content-end gap-2 mb-4">
-      <% if fulfillment.pending_delivery_confirmation? && purchase_request.actor?(current_user) %>
+      <% if fulfillment.pending_lpo_request_submission? && fulfillment.lpo_action_available_to?(current_user) %>
+        <%= button_tag 'Prepare LPO Request',
+                       type: :submit,
+                       formaction: prepare_lpo_request_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                       formnovalidate: true,
+                       class: 'btn btn-primary',
+                       data: { turbo_confirm: "Prepare the LPO request for #{supplier.name}?" } %>
+      <% elsif fulfillment.pending_lpo_review_finance? || fulfillment.pending_lpo_review_ed? %>
+        <% if fulfillment.lpo_action_available_to?(current_user) %>
+          <%= button_tag 'Approve LPO Request',
+                         type: :submit,
+                         formaction: approve_lpo_request_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                         formnovalidate: true,
+                         class: 'btn btn-success',
+                         data: { turbo_confirm: "Approve the LPO request for #{supplier.name}?" } %>
+          <%= button_tag 'Decline LPO Request',
+                         type: :submit,
+                         formaction: decline_lpo_request_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),
+                         formnovalidate: true,
+                         class: 'btn btn-danger',
+                         data: { turbo_confirm: "Decline the LPO request for #{supplier.name}?" } %>
+        <% end %>
+      <% elsif fulfillment.pending_delivery_confirmation? && purchase_request.actor?(current_user) %>
         <%= button_tag 'Confirm Delivery',
                         type: :submit,
                         formaction: confirm_supplier_delivery_requisitions_purchase_request_path(purchase_request, supplier_fulfillment_id: fulfillment.id),

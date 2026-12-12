@@ -2,14 +2,72 @@
 
 # Creates and advances the permanent per-supplier fulfillment tracks.
 class PurchaseRequestSupplierFulfillmentService # rubocop:disable Style/Documentation
+  SPLIT_PARENT_STATES = [
+    'Pending LPO Request Submission',
+    'Pending LPO Review - Finance Team',
+    'Pending LPO Review - ED',
+    'Pending Delivery Confirmation'
+  ].freeze
+
   class << self
-    def create_for_lpo_suppliers!(purchase_request)
-      create_for_suppliers!(purchase_request, purchase_request.lpo_suppliers, 'pending_delivery_confirmation')
+    def create_for_selected_suppliers!(purchase_request)
+      purchase_request.selected_suppliers.find_each do |supplier|
+        create_fulfillment!(purchase_request, supplier, initial_status_for(supplier))
+      end
     end
 
-    def create_for_direct_payment_suppliers!(purchase_request)
-      suppliers = purchase_request.selected_suppliers.where(accepts_lpo: false)
-      create_for_suppliers!(purchase_request, suppliers, 'pending_payment_request', payment_ready: true)
+    # Supports requests that passed LPO Check before supplier fulfillments were introduced.
+    def ensure_split_tracks!(purchase_request)
+      lpo_status = lpo_status_for_parent_state(purchase_request.current_state)
+      return unless lpo_status
+
+      purchase_request.selected_suppliers.find_each do |supplier|
+        status = supplier.accepts_lpo? ? lpo_status : 'pending_payment_request'
+        create_fulfillment!(purchase_request, supplier, status)
+      end
+    end
+
+    def prepare_lpo_request(purchase_request_id:, fulfillment_id:, prepared_by:)
+      fulfillment = find_fulfillment!(purchase_request_id, fulfillment_id)
+      advance!(fulfillment, 'pending_lpo_request_submission', status: 'pending_lpo_review_finance')
+      fulfillment.purchase_request.purchase_request_detail.update!(
+        lpo_prepared_by: prepared_by,
+        lpo_prepared_on: Time.current
+      )
+      fulfillment
+    end
+
+    def approve_lpo_request(purchase_request_id:, fulfillment_id:, approved_by:)
+      fulfillment = find_fulfillment!(purchase_request_id, fulfillment_id)
+
+      case fulfillment.status
+      when 'pending_lpo_review_finance'
+        advance!(fulfillment, fulfillment.status, status: 'pending_lpo_review_ed')
+        fulfillment.purchase_request.purchase_request_detail.update!(
+          lpo_finance_approved_by: approved_by,
+          lpo_finance_approved_on: Time.current
+        )
+      when 'pending_lpo_review_ed'
+        advance!(fulfillment, fulfillment.status, status: 'pending_delivery_confirmation')
+        fulfillment.purchase_request.purchase_request_detail.update!(
+          lpo_ed_approved_by: approved_by,
+          lpo_ed_approved_on: Time.current
+        )
+        PurchaseRequestSendLpoDocumentsService.call(fulfillment.purchase_request, suppliers: [fulfillment.supplier])
+        fulfillment
+      else
+        invalid_transition!(fulfillment, 'approve the LPO request')
+      end
+    end
+
+    def decline_lpo_request(purchase_request_id:, fulfillment_id:)
+      fulfillment = find_fulfillment!(purchase_request_id, fulfillment_id)
+      unless %w[pending_lpo_review_finance pending_lpo_review_ed].include?(fulfillment.status)
+        invalid_transition!(fulfillment, 'decline the LPO request')
+      end
+
+      fulfillment.update!(status: 'lpo_declined')
+      fulfillment
     end
 
     def confirm_delivery(purchase_request_id:, fulfillment_id:)
@@ -122,15 +180,27 @@ class PurchaseRequestSupplierFulfillmentService # rubocop:disable Style/Document
 
     private
 
-    def create_for_suppliers!(purchase_request, suppliers, status, payment_ready: false)
-      suppliers.find_each do |supplier|
-        fulfillment = purchase_request.supplier_fulfillments.find_or_initialize_by(supplier:)
-        next if fulfillment.persisted?
+    def create_fulfillment!(purchase_request, supplier, status)
+      fulfillment = purchase_request.supplier_fulfillments.find_or_initialize_by(supplier:)
+      return fulfillment if fulfillment.persisted?
 
-        fulfillment.status = status
-        fulfillment.payment_ready_on = Time.current if payment_ready
-        fulfillment.save!
-      end
+      fulfillment.status = status
+      fulfillment.payment_ready_on = Time.current if status == 'pending_payment_request'
+      fulfillment.save!
+      fulfillment
+    end
+
+    def initial_status_for(supplier)
+      supplier.accepts_lpo? ? 'pending_lpo_request_submission' : 'pending_payment_request'
+    end
+
+    def lpo_status_for_parent_state(state)
+      {
+        SPLIT_PARENT_STATES[0] => 'pending_lpo_request_submission',
+        SPLIT_PARENT_STATES[1] => 'pending_lpo_review_finance',
+        SPLIT_PARENT_STATES[2] => 'pending_lpo_review_ed',
+        SPLIT_PARENT_STATES[3] => 'pending_delivery_confirmation'
+      }[state]
     end
 
     def single_supplier_replacement?(purchase_request, fulfillment)
