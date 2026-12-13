@@ -359,7 +359,7 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
 
         amount = charge.rate? ? subtotal * supplier_charge.charge_value : supplier_charge.charge_value
         label = charge_label(name: charge.name, rate: charge.rate? ? supplier_charge.charge_value : nil, text:)
-        ["Less: #{label}", -amount.round(2)]
+        [label.to_s, -amount.round(2)]
       end
     end
 
