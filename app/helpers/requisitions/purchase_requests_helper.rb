@@ -158,7 +158,7 @@ module Requisitions
         'pending payment request review (payment voucher) - finance team'
         'bg-primary-subtle text-primary-emphasis border-primary-subtle'
       else
-        'bg-secondary text-white'
+        'bg-primary-subtle text-primary-emphasis border-primary-subtle'
       end
     end
 
@@ -219,7 +219,7 @@ module Requisitions
       return supplier_fulfillment_step_information(purchase_request, supplier_fulfillment) if supplier_fulfillment
 
       workflow_state = purchase_request.workflow_state
-      return { description: 'Workflow information is unavailable.', actors: [], next_steps: [] } unless workflow_state
+      return { description: 'Workflow information is unavailable.', actors: [], next_steps: [], status: 'Unknown' } unless workflow_state
 
       transitions = WorkflowStateTransition.where(workflow_state_id: workflow_state.workflow_state_id).to_a
       next_states = WorkflowState.where(workflow_state_id: transitions.map(&:next_state))
@@ -228,6 +228,7 @@ module Requisitions
       {
         description: workflow_state.description.presence || "The request is currently at #{workflow_state.state}.",
         actors: workflow_step_actors(workflow_state.workflow_state_id, transitions),
+        status: workflow_state.state,
         next_steps: transitions.map do |transition|
           {
             action: transition.action,
@@ -551,7 +552,7 @@ module Requisitions
     def supplier_fulfillment_step_information(purchase_request, fulfillment)
       supplier_name = fulfillment.supplier.name
 
-      case fulfillment.status
+      step = case fulfillment.status
       when 'pending_lpo_request_submission'
         {
           description: supplier_fulfillment_seeded_description(
@@ -647,6 +648,10 @@ module Requisitions
       else
         { description: "The fulfillment for #{supplier_name} is being processed.", actors: [], next_steps: [] }
       end
+
+      step.merge(
+        status: SUPPLIER_FULFILLMENT_STATUS_LABELS[fulfillment.status] || fulfillment.status.humanize
+      )
     end
 
     def supplier_fulfillment_seeded_description(fulfillment, fallback)
