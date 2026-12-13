@@ -56,7 +56,6 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
   def lpo_documents(purchase_request, recipient_email, cc_emails, documents) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength
     @purchase_request = purchase_request
     @requester_name = purchase_request.initiator&.person&.full_name || 'the requester'
-    @recipient_name = purchase_request.purchase_request_detail.lpo_ed_approver&.person&.full_name || 'Executive Director'
 
     documents.each do |document|
       supplier = document[:supplier]
@@ -66,8 +65,8 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
     end
 
     mail(
-      to: recipient_email,
-      cc: cc_emails,
+      to: [],
+      cc: [recipient_email, *cc_emails].compact.uniq,
       subject: "LPO documents: #{purchase_request.purpose}"
     )
   end
@@ -83,7 +82,6 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
     @purchase_request = purchase_request
     @supplier_fulfillment = supplier_fulfillment
     @requester_name = purchase_request.initiator&.person&.full_name || 'the requester'
-    @recipient_name = supplier_fulfillment.payment_request_ed_approver&.person&.full_name || 'Executive Director'
 
     attachment_prefix = "payment_voucher_#{purchase_request.requisition_id}_supplier_#{supplier_fulfillment.supplier_id}"
     attachments["signed_#{attachment_prefix}.pdf"] =
@@ -92,8 +90,8 @@ class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Document
       File.binread(unsigned_payment_voucher_path)
 
     mail(
-      to: recipient_email,
-      cc: cc_emails,
+      to: [],
+      cc: [recipient_email, *cc_emails].compact.uniq,
       subject: "Payment voucher documents: #{purchase_request.purpose} — #{supplier_fulfillment.supplier.name}"
     )
   end
