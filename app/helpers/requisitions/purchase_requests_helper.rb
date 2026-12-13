@@ -137,6 +137,34 @@ module Requisitions
       'pending_payment_request_review_ed' => 'Pending Payment Request Review - ED'
     }.freeze
 
+    WORKFLOW_ACTION_DESCRIPTIONS = {
+      'Approve Purchase Request' => 'Approves the purchase request and sends it to Finance and Administration for sourcing.',
+      'Decline Purchase Request' => 'Declines the purchase request and closes it without further processing.',
+      'Rescind Purchase Request' => 'Permanently closes the purchase request so that it cannot be submitted again.',
+      'Recall Purchase Request' => 'Reopens the purchase request so it can be edited and resubmitted for review.',
+      'Resubmit Purchase Request' => 'Submits the recalled purchase request again for supervisor review.',
+      'Require Single Quotation' => 'Starts single-supplier sourcing and asks Finance to shortlist one supplier.',
+      'Require Multiple Quotations' => 'Starts multiple-supplier sourcing and asks Finance to shortlist the required suppliers.',
+      'Require IPC Review' => 'Sends the request to the Internal Procurement Committee for supplier sourcing and review.',
+      'Mark Sourcing as Failed' => 'Closes the request because a suitable supplier or quotation could not be obtained.',
+      'Save Vendor Details' => 'Saves the shortlisted supplier details and proceeds to quotation analysis.',
+      'Save Qoutation' => 'Saves the supplier quotation and proceeds to the next sourcing decision.',
+      'Select Vendor' => 'Confirms the selected supplier for each item and proceeds to the LPO check.',
+      'Route to LPO Request' => 'Records the LPO decision and begins LPO preparation for suppliers who accept an LPO.',
+      'Forward to Payment Request' => 'Skips LPO preparation and makes the request ready for payment preparation.',
+      'Prepare LPO Request' => 'Prepares the LPO request and sends it for finance review.',
+      'Approve LPO Request' => 'Approves the LPO request and sends it to the next LPO approval stage.',
+      'Decline LPO Request' => 'Declines the LPO request and stops LPO processing for the selected supplier.',
+      'Confirm Delivery' => 'Records that the supplier has delivered the items and asks the requester to confirm acceptance.',
+      'Choose Other Vendor' => 'Returns the request to supplier selection so another vendor can be chosen.',
+      'Mark Delivery as Failed' => 'Records that delivery was unsuccessful and closes this sourcing attempt.',
+      'Accept Item' => 'Confirms that the delivered item was accepted and makes it ready for payment preparation.',
+      'Decline Item' => 'Returns the item to delivery confirmation because it was not accepted.',
+      'Prepare Payment Request' => 'Prepares the payment request and sends it for finance review.',
+      'Approve Payment Request' => 'Approves the payment request and sends it to the next payment approval stage.',
+      'Terminate Payment Request' => 'Closes the payment request without completing payment.'
+    }.freeze
+
     def purchase_request_state_badge_class(state) # rubocop:disable Metrics/MethodLength
       case state.to_s.downcase
       when 'requested', 'pending approval', 'pending supervisor approval'
@@ -232,10 +260,19 @@ module Requisitions
         next_steps: transitions.map do |transition|
           {
             action: transition.action,
-            description: "Moves the request to #{next_states[transition.next_state] || 'the next workflow step'}."
+            description: workflow_action_description(
+              transition.action,
+              next_state: next_states[transition.next_state]
+            )
           }
         end
       }
+    end
+
+    def workflow_action_description(action, next_state: nil)
+      WORKFLOW_ACTION_DESCRIPTIONS.fetch(action) do
+        "Updates the purchase request and moves it to #{next_state || 'the next workflow step'}."
+      end
     end
 
     def charge_snapshot_label(charge_record)
