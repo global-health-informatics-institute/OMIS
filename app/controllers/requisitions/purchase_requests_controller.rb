@@ -230,7 +230,8 @@ module Requisitions
                          @transition_action_description = 'routed for LPO preparation'
                          'Purchase request routed for LPO submission'
                        end
-      redirect_to requisitions_purchase_request_path(@purchase_request)
+      fulfillment = @purchase_request.supplier_fulfillments.order(:id).first
+      redirect_to requisitions_purchase_request_path(@purchase_request, supplier_fulfillment_id: fulfillment.id)
     rescue ActiveRecord::RecordInvalid => e
       render_lpo_check_errors(e)
     end
