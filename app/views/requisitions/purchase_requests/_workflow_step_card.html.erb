@@ -1,7 +1,15 @@
 <% workflow_step = workflow_step_information(purchase_request, supplier_fulfillment: local_assigns[:supplier_fulfillment]) %>
-<% is_completed  = workflow_step[:next_steps].blank? %>
-<% accent_border = is_completed ? 'border-success' : 'border-warning' %>
-<% badge_style   = is_completed ? 'bg-success-subtle text-success-emphasis border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border-warning-subtle' %>
+<% is_terminated = workflow_step[:status].to_s.match?(/terminated|declined|failed|recalled|rescinded/i) %>
+<% is_completed  = workflow_step[:next_steps].blank? && !is_terminated %>
+<% accent_border = is_terminated ? 'border-danger' : (is_completed ? 'border-success' : 'border-warning') %>
+<% badge_style   = if is_terminated
+                     'bg-danger-subtle text-danger-emphasis border-danger-subtle'
+                   elsif is_completed
+                     'bg-success-subtle text-success-emphasis border-success-subtle'
+                   else
+                     'bg-warning-subtle text-warning-emphasis border-warning-subtle'
+                   end %>
+<% status_dot    = is_terminated ? 'bg-danger' : (is_completed ? 'bg-success' : 'bg-warning') %>
 <% has_multiple  = workflow_step[:next_steps].present? && workflow_step[:next_steps].size > 1 %>
 
 <div class="card border border-dark-subtle border-start border-4 <%= accent_border %> rounded-3 shadow-sm bg-white mt-3">
@@ -14,7 +22,7 @@
                     What is the current step?
                 </span>
                 <span class="badge rounded-pill border <%= badge_style %> fw-medium px-3 py-1" style="font-size: 0.78rem;">
-                    <span class="d-inline-block rounded-circle me-1 <%= is_completed ? 'bg-success' : 'bg-warning' %>" style="width: 7px; height: 7px;"></span>
+                    <span class="d-inline-block rounded-circle me-1 <%= status_dot %>" style="width: 7px; height: 7px;"></span>
                     <%= workflow_step[:status] %>
                 </span>
             </div>
