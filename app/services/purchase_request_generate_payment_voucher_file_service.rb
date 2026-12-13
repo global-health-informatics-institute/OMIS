@@ -79,15 +79,9 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
       pdf.move_down 15
     end
 
-    # Thin rule to set the terms apart from the voucher details, text slightly smaller than the body.
+    # Brief payment terms shown immediately before the voucher line items.
     def _add_terms(pdf:, text:) # rubocop:disable Metrics/MethodLength
       pdf.move_down 20
-      pdf.mask(:line_width, :stroke_color) do
-        pdf.line_width = 0.5
-        pdf.stroke_color '999999'
-        pdf.stroke_horizontal_rule
-      end
-      pdf.move_down 8
       pdf.text text[:terms], align: :justify, size: 9
       pdf.move_down 5
       pdf.text text[:payment_note], inline_format: true, size: 9
@@ -255,7 +249,7 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
       items = supplier_items(supplier)
       text = {
         title: 'Payment Voucher',
-        terms: 'This is a request for payment to the supplier named above for the item(s) specified below:',
+        terms: "This payment voucher requests payment to #{supplier.name} for the item(s) specified below.",
         payment_note: "<b>Note:</b> Payment must be made within #{payment_period_days} days after the item has " \
                       'been delivered.',
         item_headers: ['Item No', 'Description', 'Unit Price', 'Quantity', 'Amount (MWK)'],

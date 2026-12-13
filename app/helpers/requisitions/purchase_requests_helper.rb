@@ -475,14 +475,18 @@ module Requisitions
         end
     end
 
-    # Supplier withholding is shown for reference here, but is only deducted on the payment voucher.
-    # LPO and fulfillment previews must therefore show the gross value payable to the supplier.
-    def supplier_quotation_grand_total(quotations, charge_summaries)
+    # Supplier withholding is only deducted for payment-voucher review. LPO previews stay gross.
+    def supplier_quotation_grand_total(quotations, charge_summaries, deduct_withholding: false)
       quoted_value = quotations.sum do |quotation|
         quotation.requisition_item.quantity.to_d * quotation.unit_price
       end
-      charge_total = charge_summaries.reject { |summary| summary[:charge].applies_to_supplier? }
-                                    .sum { |summary| summary[:amount] }
+      charge_total = charge_summaries.sum do |summary|
+        withholding = summary[:charge].applies_to_supplier?
+        next -summary[:amount] if withholding && deduct_withholding
+        next 0 if withholding
+
+        summary[:amount]
+      end
 
       (quoted_value + charge_total).round(2)
     end
