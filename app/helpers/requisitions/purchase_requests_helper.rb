@@ -156,7 +156,7 @@ module Requisitions
         'pending item acceptance', 'pending payment request', 'pending payment request review - finance team',
         'pending payment request review (payment voucher) - ed', 'pending payment request review - ed',
         'pending payment request review (payment voucher) - finance team'
-        'text-bg-dark bg-opacity-75'
+        'text-primary-dark bg-opacity-75'
       else
         'bg-secondary text-white'
       end
