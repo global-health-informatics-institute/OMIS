@@ -509,13 +509,10 @@ module Requisitions
 
     def supplier_fulfillment_status_class(fulfillment)
       case fulfillment.status
-      when 'pending_delivery_confirmation', 'pending_item_acceptance', 'pending_payment_request',
-        'pending_payment_request_review_finance', 'pending_payment_request_review_ed'
-        'text-bg-dark bg-opacity-75'
       when 'completed' then 'text-bg-success'
       when 'payment_terminated' then 'text-bg-danger'
       when 'delivery_failed' then 'text-bg-danger'
-      else 'text-bg-secondary'
+      else 'bg-primary-subtle text-primary-emphasis border-primary-subtle'
       end
     end
 
