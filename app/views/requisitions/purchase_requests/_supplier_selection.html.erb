@@ -1,4 +1,4 @@
-<section class="mt-4">
+<section class="mt-5">
   <h6 class="mb-1">Supplier Selection</h6>
   <p class="text-muted small mb-3">
     <% if supplier_selection_opts[:disabled] %>
@@ -12,12 +12,12 @@
     <table class="table table-bordered table-striped align-middle mb-0">
       <thead class="table-secondary">
         <tr>
-          <th scope="col" class="border-dark">#</th>
-          <th scope="col" class="border-dark">Item Name</th>
+          <th scope="col" class="border-2 border-dark-light">#</th>
+          <th scope="col" class="border-2 border-dark-light">Item Name</th>
           <% suppliers.each do |supplier| %>
-            <th scope="col" class="text-end border-dark"><%= supplier.name %> Cost (MWK)</th>
+            <th scope="col" class="text-end border-2 border-dark-light"><%= supplier.name %> Cost (MWK)</th>
           <% end %>
-          <th scope="col" class="border-dark">Selected Vendor</th>
+          <th scope="col" class="border-2 border-dark-light">Selected Vendor</th>
         </tr>
       </thead>
       <tbody>
