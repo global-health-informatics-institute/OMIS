@@ -46,10 +46,10 @@
             <% withholding = summary[:charge].applies_to_supplier? %>
             <% withholding_deduction = payment_review && withholding %>
             <tr class="table-light">
-              <td colspan="5" class="border-0 text-end pe-4 <%= 'text-danger' if withholding_deduction %>">
+              <td colspan="5" class="border-0 text-end pe-4">
                 <strong><%= '- ' if withholding_deduction %><%= charge_display_label(summary[:charge], charge_value: summary[:charge_value]) %></strong>
               </td>
-              <td class="border-0 text-end <%= 'text-danger' if withholding_deduction %>">
+              <td class="border-0 text-end <%= 'text-danger' if withholding %>">
                 <%= '- ' if withholding_deduction %><%= number_with_precision(summary[:amount], precision: 2, delimiter: ',') %>
               </td>
             </tr>
