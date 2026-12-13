@@ -133,7 +133,8 @@
           @focused_supplier_fulfillment.pending_delivery_confirmation? ||
           @focused_supplier_fulfillment.pending_payment_request? ||
           @focused_supplier_fulfillment.pending_payment_request_review_finance? ||
-          @focused_supplier_fulfillment.pending_payment_request_review_ed? %>
+          @focused_supplier_fulfillment.pending_payment_request_review_ed? ||
+          @focused_supplier_fulfillment.completed? %>
     <%= render_section_if @purchase_request, :item_details do %>
         <div class="request-items-list mt-3" data-controller="item-wizard">
             <%= form.fields_for :requisition_items do |item_form| %>
