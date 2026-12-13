@@ -264,7 +264,9 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
           'levy.rate' => 'Levy',
           'vat.rate' => 'VAT',
           'dmvic.fee' => 'DMVIC Fee',
-          'stamp.duty.fee' => 'Stamp Duty'
+          'stamp.duty.fee' => 'Stamp Duty',
+          'service.withholding.tax.rate' => 'Service Withholding Tax',
+          'supplies.withholding.tax.rate' => 'Supplies Withholding Tax'
         },
         amount_in_words_label: 'Amount in words',
         signature_label: 'Signature',
@@ -274,7 +276,8 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
         conjunction: 'and',
         only_label: 'only'
       }
-      summary_rows = charge_summary_rows(items, text:)
+      item_charge_rows = charge_summary_rows(items, text:)
+      withholding_tax_rows = withholding_tax_summary_rows(supplier, items, text:)
 
       {
         text:,
@@ -289,8 +292,8 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
           ['Supplier Email', supplier.email]
         ],
         items:,
-        summary_rows:,
-        total: items.sum { |item| item[:amount] } + summary_rows.sum { |_label, amount| amount },
+        summary_rows: item_charge_rows + withholding_tax_rows,
+        total: items.sum { |item| item[:amount] } + (item_charge_rows + withholding_tax_rows).sum { |_label, amount| amount },
         signoffs: [
           ['Prepared By', employee_name(supplier_fulfillment.payment_request_preparer), 'Date Prepared',
            supplier_fulfillment.payment_request_prepared_on],
@@ -347,6 +350,22 @@ class PurchaseRequestGeneratePaymentVoucherFileService # rubocop:disable Metrics
            .sort_by { |(name, _rate), _group| [CHARGE_ORDER.index(name) || CHARGE_ORDER.size, name] }
            .map do |(name, rate), group|
         [charge_label(name:, rate:, text:), group.sum { |line| line[:amount] }.round(2)]
+      end
+    end
+
+    # Withholding tax belongs to a supplier, not an LPO line item. It is only deducted on the
+    # payment voucher from the supplier's quoted subtotal, so it is represented as a negative row.
+    def withholding_tax_summary_rows(supplier, items, text:)
+      subtotal = items.sum { |item| item[:amount] }
+
+      supplier.requisition_supplier_charges.includes(:charge)
+              .filter_map do |supplier_charge|
+        charge = supplier_charge.charge
+        next unless charge.applies_to_supplier?
+
+        amount = charge.rate? ? subtotal * supplier_charge.charge_value : supplier_charge.charge_value
+        label = charge_label(name: charge.name, rate: charge.rate? ? supplier_charge.charge_value : nil, text:)
+        ["Less: #{label}", -amount.round(2)]
       end
     end
 

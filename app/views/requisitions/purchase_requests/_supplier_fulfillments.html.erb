@@ -1,6 +1,6 @@
 <section class="mt-4">
   <h6 class="mb-1">Suppliers Quotation Review</h6>
-  <p class="text-muted small mb-3">A list of items and quoted cost expressed by the suppliers.</p>
+  <p class="text-muted small mb-3">A list of items and quoted cost expressed by the supplier.</p>
 
   <% fulfillments.each do |fulfillment| %>
     <% supplier = fulfillment.supplier %>
@@ -120,7 +120,7 @@
                          type: :submit,
                          formaction: send("#{payment_route}_requisitions_purchase_request_path", purchase_request, supplier_fulfillment_id: fulfillment.id),
                          formnovalidate: true,
-                         class: 'btn btn-primary',
+                         class: "btn #{fulfillment.pending_payment_request? ? 'btn-primary' : 'btn-success'}",
                          data: { turbo_confirm: "#{fulfillment.payment_action} for #{supplier.name}?" } %>
           <%= button_tag 'Terminate Payment Request',
                          type: :submit,

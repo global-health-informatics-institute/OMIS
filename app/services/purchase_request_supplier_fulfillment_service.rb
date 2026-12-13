@@ -47,6 +47,7 @@ class PurchaseRequestSupplierFulfillmentService # rubocop:disable Style/Document
           lpo_finance_approved_by: approved_by,
           lpo_finance_approved_on: Time.current
         )
+        fulfillment
       when 'pending_lpo_review_ed'
         advance!(fulfillment, fulfillment.status, status: 'pending_delivery_confirmation')
         fulfillment.purchase_request.purchase_request_detail.update!(

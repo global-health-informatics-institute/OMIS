@@ -9,6 +9,10 @@ class PurchaseRequestStateTransitionNotificationService # rubocop:disable Style/
     def notify_requester_to_accept_supplier_items(purchase_request, fulfillment)
       new(purchase_request, nil).notify_requester_to_accept_supplier_items(fulfillment)
     end
+
+    def notify_supplier_fulfillment_transition(purchase_request, fulfillment, action_description:)
+      new(purchase_request, action_description).notify_supplier_fulfillment_transition(fulfillment)
+    end
   end
 
   def initialize(purchase_request, action_description)
@@ -63,20 +67,36 @@ class PurchaseRequestStateTransitionNotificationService # rubocop:disable Style/
     end
   end
 
+  def notify_supplier_fulfillment_transition(fulfillment)
+    current_state = supplier_fulfillment_state_name(fulfillment)
+    actors = supplier_fulfillment_actor_recipients(fulfillment)
+    requester_is_an_actor = actors.any? { |actor| actor.employee_id == requester&.employee_id }
+    sent = []
+    # An actor who is also the requester receives the action-required message instead of two emails.
+    sent << notify_requester_for_supplier_fulfillment(fulfillment, current_state) unless requester_is_an_actor
+
+    actors.each do |actor|
+      sent << notify_actor(actor, current_state:, supplier_fulfillment_id: fulfillment.id)
+    end
+
+    sent.any?
+  end
+
   private
 
-  def notify_actor(actor)
-    sent = [notify_actor_recipient(actor)]
+  def notify_actor(actor, current_state: @purchase_request.current_state, supplier_fulfillment_id: nil)
+    sent = [notify_actor_recipient(actor, current_state:, supplier_fulfillment_id:)]
     return sent.any? unless actor.active_leave?
 
     stand_in = actor.active_leave_stand_in
     return sent.any? unless stand_in && stand_in.employee_id != actor.employee_id
 
-    sent << notify_actor_recipient(stand_in, stand_in_for: actor)
+    sent << notify_actor_recipient(stand_in, stand_in_for: actor, current_state:, supplier_fulfillment_id:)
     sent.any?
   end
 
-  def notify_actor_recipient(recipient, stand_in_for: nil)
+  def notify_actor_recipient(recipient, stand_in_for: nil, current_state: @purchase_request.current_state,
+                             supplier_fulfillment_id: nil)
     recipient_email = email_for(recipient)
     return false if recipient_email.blank?
 
@@ -87,7 +107,9 @@ class PurchaseRequestStateTransitionNotificationService # rubocop:disable Style/
         recipient,
         recipient_email,
         committee_meeting: committee_meeting,
-        stand_in_for:
+        stand_in_for:,
+        current_state:,
+        supplier_fulfillment_id:
       ).deliver_later
     end
   end
@@ -125,6 +147,45 @@ class PurchaseRequestStateTransitionNotificationService # rubocop:disable Style/
 
   def requester
     @requester ||= Employee.find_by(employee_id: @purchase_request.initiated_by)
+  end
+
+  def notify_requester_for_supplier_fulfillment(fulfillment, current_state)
+    recipient_email = email_for(requester)
+    return false if recipient_email.blank?
+
+    deliver_notification('supplier fulfillment requester update') do
+      PurchaseRequestMailer.requester_state_update(
+        @purchase_request,
+        requester,
+        recipient_email,
+        @action_description,
+        current_state:,
+        supplier_fulfillment_id: fulfillment.id
+      ).deliver_later
+    end
+  end
+
+  def supplier_fulfillment_actor_recipients(fulfillment)
+    return [requester].compact if fulfillment.pending_item_acceptance?
+
+    state_name = supplier_fulfillment_state_name(fulfillment)
+    designation_ids = WorkflowStateActor.where(
+      workflow_state_id: WorkflowState.find_by(state: state_name)&.workflow_state_id
+    ).pluck(:employee_designation_id)
+    return [] if designation_ids.empty?
+
+    Employee.joins(:employee_designations)
+            .where(still_employed: true, employee_designations: { designation_id: designation_ids, end_date: nil })
+            .distinct
+  end
+
+  def supplier_fulfillment_state_name(fulfillment)
+    SupplierFulfillment::LPO_WORKFLOW_STATES[fulfillment.status] ||
+      SupplierFulfillment::PAYMENT_WORKFLOW_STATES[fulfillment.status] ||
+      {
+        'pending_delivery_confirmation' => 'Pending Delivery Confirmation',
+        'pending_item_acceptance' => 'Pending Item Acceptance'
+      }[fulfillment.status] || fulfillment.status.humanize
   end
 
   def actor_recipients

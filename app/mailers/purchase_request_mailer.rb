@@ -3,12 +3,21 @@
 require 'base64'
 
 class PurchaseRequestMailer < ApplicationMailer # rubocop:disable Style/Documentation
-  def requester_state_update(purchase_request, requester, recipient_email, action_description)
+  def requester_state_update(
+    purchase_request,
+    requester,
+    recipient_email,
+    action_description,
+    current_state: purchase_request.current_state,
+    supplier_fulfillment_id: nil
+  )
     @purchase_request = purchase_request
     @requester_name = requester&.person&.full_name || 'Requester'
-    @current_state = purchase_request.current_state
+    @current_state = current_state
     @action_description = action_description
     @submitted_on = purchase_request.initiated_on || purchase_request.created_at.to_date
+    @view_url = "#{Rails.application.config.omis_url}/requisitions/purchase_requests/#{purchase_request.requisition_id}"
+    @view_url += "?supplier_fulfillment_id=#{supplier_fulfillment_id}" if supplier_fulfillment_id.present?
 
     mail(
       to: recipient_email,

@@ -317,10 +317,7 @@ module Requisitions
         purchase_request_id: params[:id],
         fulfillment_id: params[:supplier_fulfillment_id]
       )
-      PurchaseRequestStateTransitionNotificationService.notify_requester_to_accept_supplier_items(
-        fulfillment.purchase_request,
-        fulfillment
-      )
+      notify_supplier_fulfillment_transition(fulfillment, 'confirmed as delivered')
       flash[:notice] = "Delivery from #{fulfillment.supplier.name} confirmed and awaiting requester acceptance"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
@@ -348,6 +345,7 @@ module Requisitions
         purchase_request_id: params[:id],
         fulfillment_id: params[:supplier_fulfillment_id]
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'updated after the delivered items were accepted')
       flash[:notice] = "Items from #{fulfillment.supplier.name} accepted and ready for payment request preparation"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
@@ -357,6 +355,7 @@ module Requisitions
         purchase_request_id: params[:id],
         fulfillment_id: params[:supplier_fulfillment_id]
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'returned for delivery confirmation')
       flash[:notice] = "Items from #{fulfillment.supplier.name} returned for delivery confirmation"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
@@ -367,6 +366,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id],
         prepared_by: workflow_actor_id
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'prepared for payment request review')
       flash[:notice] = "Payment request for #{fulfillment.supplier.name} prepared for finance review"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
@@ -377,6 +377,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id],
         approved_by: workflow_actor_id
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'approved at the payment request review stage')
       flash[:notice] = if fulfillment.completed?
                          "Payment request for #{fulfillment.supplier.name} approved and payment voucher sent"
                        else
@@ -390,6 +391,7 @@ module Requisitions
         purchase_request_id: params[:id],
         fulfillment_id: params[:supplier_fulfillment_id]
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'terminated at the payment request stage')
       flash[:notice] = "Payment request for #{fulfillment.supplier.name} terminated"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
@@ -442,6 +444,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id],
         prepared_by: workflow_actor_id
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'prepared for LPO review')
       flash[:notice] = "LPO request for #{fulfillment.supplier.name} prepared for finance review"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
     end
@@ -452,6 +455,7 @@ module Requisitions
         fulfillment_id: params[:supplier_fulfillment_id],
         approved_by: workflow_actor_id
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'approved at the LPO review stage')
       flash[:notice] = if fulfillment.pending_delivery_confirmation?
                          "LPO request for #{fulfillment.supplier.name} approved and LPO documents sent"
                        else
@@ -465,8 +469,17 @@ module Requisitions
         purchase_request_id: params[:id],
         fulfillment_id: params[:supplier_fulfillment_id]
       )
+      notify_supplier_fulfillment_transition(fulfillment, 'declined at the LPO review stage')
       flash[:notice] = "LPO request for #{fulfillment.supplier.name} declined"
       redirect_to requisitions_purchase_request_path(params[:id], supplier_fulfillment_id: fulfillment.id)
+    end
+
+    def notify_supplier_fulfillment_transition(fulfillment, action_description)
+      PurchaseRequestStateTransitionNotificationService.notify_supplier_fulfillment_transition(
+        fulfillment.purchase_request,
+        fulfillment,
+        action_description:
+      )
     end
 
     def permit_purchase_request_params # rubocop:disable Metrics/MethodLength

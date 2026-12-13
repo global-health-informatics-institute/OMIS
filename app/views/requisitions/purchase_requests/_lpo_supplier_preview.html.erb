@@ -1,6 +1,6 @@
 <section class="mt-4">
   <h6 class="mb-1">Suppliers Quotation Review</h6>
-  <p class="text-muted small mb-3">A list of items and quoted cost expressed by the suppliers</p>
+  <p class="text-muted small mb-3">A list of items and quoted cost expressed by the supplier</p>
 
   <% suppliers.each_with_index do |supplier, supplier_index| %>
     <% quotations = supplier.requisition_item_quotations.selected.to_a %>

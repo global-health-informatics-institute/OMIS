@@ -475,14 +475,14 @@ module Requisitions
         end
     end
 
-    # Withholding tax is deducted from the amount payable; item-level taxes and fees are added to it.
+    # Supplier withholding is shown for reference here, but is only deducted on the payment voucher.
+    # LPO and fulfillment previews must therefore show the gross value payable to the supplier.
     def supplier_quotation_grand_total(quotations, charge_summaries)
       quoted_value = quotations.sum do |quotation|
         quotation.requisition_item.quantity.to_d * quotation.unit_price
       end
-      charge_total = charge_summaries.sum do |summary|
-        summary[:charge].applies_to_supplier? ? -summary[:amount] : summary[:amount]
-      end
+      charge_total = charge_summaries.reject { |summary| summary[:charge].applies_to_supplier? }
+                                    .sum { |summary| summary[:amount] }
 
       (quoted_value + charge_total).round(2)
     end
@@ -564,7 +564,10 @@ module Requisitions
             "The LPO request for #{supplier_name} is awaiting finance review."
           ),
           actors: ['the finance team'],
-          next_steps: [{ action: 'Approve LPO Request', description: 'Sends this supplier LPO request to the Executive Director for approval.' }]
+          next_steps: [
+            { action: 'Approve LPO Request', description: 'Sends this supplier LPO request to the Executive Director for approval.' },
+            { action: 'Decline LPO Request', description: 'Closes this supplier LPO request.' }
+          ]
         }
       when 'pending_lpo_review_ed'
         {
@@ -573,7 +576,10 @@ module Requisitions
             "The LPO request for #{supplier_name} is awaiting Executive Director approval."
           ),
           actors: ['the Executive Director'],
-          next_steps: [{ action: 'Approve LPO Request', description: 'Approves this supplier LPO and sends its documents.' }]
+          next_steps: [
+            { action: 'Approve LPO Request', description: 'Approves this supplier LPO and sends its documents.' },
+            { action: 'Decline LPO Request', description: 'Closes this supplier LPO request.' }
+          ]
         }
       when 'pending_delivery_confirmation'
         {

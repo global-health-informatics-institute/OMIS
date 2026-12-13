@@ -28,6 +28,11 @@ class PurchaseRequestApproveLpoService # rubocop:disable Style/Documentation
         purchase_request.purchase_request_detail.update!(approval_attributes)
         purchase_request.update!(workflow_state_id: transition.next_state)
       end
+
+      if purchase_request.current_state == 'Pending Delivery Confirmation'
+        PurchaseRequestSendLpoDocumentsService.call(purchase_request)
+      end
+
       purchase_request
     end
   end
