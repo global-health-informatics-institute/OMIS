@@ -614,7 +614,10 @@ module Requisitions
             "Accepted items from #{supplier_name} are ready for payment request preparation."
           ),
           actors: ['the finance team'],
-          next_steps: [{ action: 'Prepare Payment Request', description: 'Sends this supplier fulfillment for finance review.' }]
+          next_steps: [
+            { action: 'Prepare Payment Request', description: 'Sends this supplier fulfillment for finance review.' },
+            { action: 'Terminate Payment Request', description: 'Closes this supplier payment request.' }
+          ]
         }
       when 'pending_payment_request_review_finance'
         {
@@ -623,7 +626,10 @@ module Requisitions
             "The payment request for #{supplier_name} is awaiting finance review."
           ),
           actors: ['the finance team'],
-          next_steps: [{ action: 'Approve Payment Request', description: 'Sends this supplier fulfillment to the Executive Director for approval.' }]
+          next_steps: [
+            { action: 'Approve Payment Request', description: 'Sends this supplier fulfillment to the Executive Director for approval.' },
+            { action: 'Terminate Payment Request', description: 'Closes this supplier payment request.' }
+          ]
         }
       when 'pending_payment_request_review_ed'
         {
@@ -632,7 +638,10 @@ module Requisitions
             "The payment request for #{supplier_name} is awaiting Executive Director approval."
           ),
           actors: ['the Executive Director'],
-          next_steps: [{ action: 'Approve Payment Request', description: 'Completes this supplier fulfillment and sends its payment voucher.' }]
+          next_steps: [
+            { action: 'Approve Payment Request', description: 'Completes this supplier fulfillment and sends its payment voucher.' },
+            { action: 'Terminate Payment Request', description: 'Closes this supplier payment request.' }
+          ]
         }
       when 'completed'
         {
